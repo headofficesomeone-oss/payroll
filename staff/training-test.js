@@ -1,0 +1,9 @@
+'use strict';
+const el=id=>document.getElementById(id),msg=s=>el('msg').textContent=s;
+const url=window.GATEWAY_URL,storageKey='poodle.staff.test.v1:'+url;
+let generation=0;
+function clear(){generation++;el('rows').replaceChildren();}
+function token(){try{return localStorage.getItem(storageKey)||''}catch(e){return ''}}
+async function load(){clear();const g=generation,t=token();if(!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(url||'')||! /^[a-f0-9]{64}$/.test(t)){msg('従業員ポータルで端末登録・認証情報の保存を確認してください。');return;}
+ const c=new AbortController(),timer=setTimeout(()=>c.abort(),30000);el('load').disabled=true;msg('取得中…');try{const r=await fetch(url,{method:'POST',mode:'cors',credentials:'omit',redirect:'follow',cache:'no-store',referrerPolicy:'no-referrer',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({api:'staff-test-v1',op:'training_list',token:t}),signal:c.signal});if(!r.ok)throw Error('HTTP');const v=await r.json();if(g!==generation||token()!==t||document.hidden)return;if(!v.ok||v.user?.id!=='TEST001'||!Array.isArray(v.rows)){msg('取得できません。認証・TRAINING権限・テスト設定を確認してください。');return;}msg(v.user.name+' さん：'+v.rows.length+'件');for(const row of v.rows){const a=document.createElement('article');for(const [tag,text] of [['strong',row.title],['p','期限：'+row.due],['p','状態：'+row.state]]){const x=document.createElement(tag);x.textContent=text;a.append(x);}el('rows').append(a);}}catch(e){if(g===generation)msg('通信に失敗しました。再取得してください。');}finally{clearTimeout(timer);el('load').disabled=false;}}
+el('load').onclick=load;window.addEventListener('storage',e=>{if(e.key===storageKey||e.key===null){clear();msg('認証情報が変更されました。再取得してください。');}});document.addEventListener('visibilitychange',()=>{if(document.hidden){clear();msg('再表示時は取得ボタンを押してください。');}});window.addEventListener('pagehide',clear);
