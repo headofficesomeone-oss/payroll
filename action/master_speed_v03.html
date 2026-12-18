@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'"><style>
+*{box-sizing:border-box}body{margin:0;background:#eef2f6;color:#243645;font:16px/1.6 system-ui,sans-serif}main{max-width:620px;margin:auto;padding:18px 13px 30px}h1{font-size:23px;margin:0 0 4px}h2{font-size:18px;margin:0 0 12px}.sub,small{font-size:13px;color:#556676}.card{background:#fff;border:1px solid #dce4ea;border-radius:13px;padding:16px;margin-top:14px}button,input,select{font:inherit;border-radius:9px;padding:12px;border:1px solid #c6d2dd;width:100%;min-height:46px}button{background:#245c85;color:white;border:0;font-weight:700;cursor:pointer;margin:5px 0}button.secondary{background:#e5ebf3;color:#243645}button.danger{background:white;border:1px solid #aa6666;color:#963c35}button:disabled{opacity:.45;cursor:default}input,select{background:white;color:#243645;margin:4px 0 8px}.status{background:#e8f0f7;padding:12px;border-radius:9px;white-space:pre-wrap;overflow-wrap:anywhere}.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}.stat{background:#f3f6f9;border-radius:8px;padding:9px;color:#556676;font-size:12px}.stat b{font-size:20px;color:#243645;display:block;font-variant-numeric:tabular-nums}.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:12px;white-space:nowrap}th,td{text-align:right;border-bottom:1px solid #e4e8ed;padding:7px 5px}th:first-child,td:first-child{text-align:left}li{padding:7px 0;border-bottom:1px solid #e4e8ed;overflow-wrap:anywhere}ul{padding-left:18px;margin:8px 0}.row{display:flex;gap:8px}.row>*{flex:1;min-width:0}label{display:block;font-size:13px;font-weight:600}.warn{color:#9b4b16;white-space:pre-wrap;overflow-wrap:anywhere}
+</style></head><body><main>
+<h1>行動記録　マスター速度試験</h1><div class="sub">試作03・スマホでアクセスキー取得／実データ量で計測／個人名・自宅情報は取得結果に含めません。</div>
+<section class="card"><h2>接続設定</h2>
+<label for="endpoint">GASのウェブアプリURL</label><input id="endpoint" type="url" inputmode="url" placeholder="https://script.google.com/macros/s/AKfycby30ah2C6qCjRhv7ZLXPOtlAhcVJoerDgXh6nCP3rYX0Z9dCVjHJO50j6CZacTfSimidA/exec" autocomplete="off" spellcheck="false">
+<button id="requestCode" class="secondary">アクセスキーを取得（メール認証）</button>
+<div id="codePanel" hidden><label for="otp">メールの確認コード（8文字）</label><input id="otp" type="text" autocomplete="one-time-code" autocapitalize="characters" maxlength="8" spellcheck="false"><button id="verifyCode">確認コードを送信</button></div>
+<div id="authStatus" class="status" role="status">アクセスキーは未取得です。</div>
+<div class="sub">自分専用のスマホで使用してください。接続URL・認証途中の情報・取得済みキー（最大1時間）はブラウザ内に保存します。メールの確認後に画面が初期化されても続けられます。</div>
+<button id="clearAuth" class="danger">接続設定とキーを削除</button></section>
+<section class="card"><h2>初期データ取得</h2><div id="status" class="status" role="status">保存済みデータを確認しています…</div>
+<button id="fetch">スプレッドシートから一括取得</button><button id="local" class="secondary">端末内から読み込む（通信なし）</button>
+<div class="stats" id="stats"></div><div id="notice" class="warn"></div></section>
+<section class="card"><h2>マスター別の測定結果</h2><div class="scroll"><table><thead><tr><th>シート</th><th>件数</th><th>開く ms</th><th>読込 ms</th><th>変換 ms</th><th>状態</th></tr></thead><tbody id="metrics"></tbody></table></div><p id="details" class="sub"></p></section>
+<section class="card"><h2>端末内検索（通信なし）</h2><label for="kind">検索するマスター</label><select id="kind"></select><label for="query">検索文字</label><input id="query" placeholder="例：ヤオコー、ららぽーと"><div id="searchInfo" class="sub">データ取得後に検索できます。</div><ul id="results"></ul>
+<h2>周辺候補の速度試験</h2><div class="sub">公開施設の登録座標を基準に試験します。GPSは使用しません。</div><label for="reference">基準地点</label><select id="reference"></select><button id="near" class="secondary">近い場所を検索</button><div id="nearInfo" class="sub"></div><ul id="nearResults"></ul></section>
+<section class="card"><button id="clear" class="danger">端末内の試験データを削除</button><div class="sub">元のスプレッドシートは変更されません。この試験ページの再表示には通信が必要な場合があります。試験終了後は端末データ削除・GASキー失効を行ってください。</div></section>
+</main><script>
+'use strict';
+const $=id=>document.getElementById(id), DB='someone_master_speed_test_v02', STORE='cache', KEY='latest';
+let current=null,busy=false;
+// 任意：公開してよいGASの /exec URL だけを設定できる。キーは決して書かない。
+const DEFAULT_GAS_URL=''; // PCでGASの /exec URLを設定してからGitHubへ。
+const CONNECTION_KEY='someone_master_speed_v03_connection';
+const URL_RE=/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
+let connection={endpoint:DEFAULT_GAS_URL},authBusy=false;
+function persistConnection(){
+  try{localStorage.setItem(CONNECTION_KEY,JSON.stringify(connection));return true;}
+  catch(e){$('authStatus').textContent='接続設定の端末保存に失敗しました。ブラウザ設定を確認してください。';return false;}
+}
+function renderAuth(){
+  const now=Date.now();
+  const valid=connection.key&&connection.expiresAt>now;
+  const pending=connection.challenge&&connection.codeUntil>now;
+  let expired=false;
+  if(connection.key&&!valid){delete connection.key;delete connection.expiresAt;expired=true;}
+  if(connection.challenge&&!pending){delete connection.challenge;delete connection.codeUntil;expired=true;}
+  $('codePanel').hidden=!pending;
+  $('authStatus').textContent=valid?'アクセスキー取得済み（期限 '+new Date(connection.expiresAt).toLocaleTimeString('ja-JP')+'）':pending?'メールの確認コードを入力してください。':expired?'アクセスキーまたは確認コードの期限切れです。再取得してください。':'アクセスキーは未取得です。';
+  if(expired)persistConnection();
+}
+function restoreConnection(){
+  try{
+    const stored=JSON.parse(localStorage.getItem(CONNECTION_KEY)||'{}');
+    if(stored&&URL_RE.test(stored.endpoint||''))connection=stored;
+  }catch(e){}
+  // PCで固定URLを指定している場合はそのURLが変わったら他のキーを利用しない。
+  if(DEFAULT_GAS_URL&&connection.endpoint!==DEFAULT_GAS_URL)connection={endpoint:DEFAULT_GAS_URL};
+  $('endpoint').value=connection.endpoint||'';
+  renderAuth();
+}
+function changeEndpoint(){
+  const value=$('endpoint').value.trim();
+  if(value!==connection.endpoint){
+    connection={endpoint:URL_RE.test(value)?value:''};$('otp').value='';
+    persistConnection();renderAuth();
+  }
+}
+function newChallenge(){return Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');}
+function authLock(v){authBusy=v;for(const id of ['endpoint','requestCode','verifyCode','clearAuth','fetch'])$(id).disabled=v||busy;}
+async function requestCode(){
+  if(authBusy||busy)return;
+  changeEndpoint();
+  if(!URL_RE.test(connection.endpoint)){$('authStatus').textContent='GASの /exec URLを入力してください。';return;}
+  if(!confirm('登録済みの個人メールアドレスに確認コードを送りますか？'))return;
+  authLock(true);
+  try{
+    if(!connection.challenge||connection.codeUntil<=Date.now()){connection.challenge=newChallenge();connection.codeUntil=Date.now()+10*60*1000;}
+    if(!persistConnection())throw new Error('先に端末保存を許可してください。');
+    renderAuth();$('authStatus').textContent='確認コードを送信中…';
+    const r=await requestApi({action:'requestMobileCode',challenge:connection.challenge});
+    connection.codeUntil=r.codeUntil;persistConnection();renderAuth();$('authStatus').textContent=r.message+' メールを確認し、この画面に戻ってください。';
+  }catch(e){$('authStatus').textContent=String(e.message||e);}finally{authLock(false);}
+}
+async function verifyCode(){
+  if(authBusy||busy)return;
+  const code=$('otp').value.trim().toUpperCase();
+  if(!/^[A-F0-9]{8}$/.test(code)||!connection.challenge||connection.codeUntil<=Date.now()){$('authStatus').textContent='有効な8文字の確認コードを入力してください。必要に応じ再取得してください。';return;}
+  authLock(true);
+  try{
+    const r=await requestApi({action:'verifyMobileCode',challenge:connection.challenge,code});
+    if(!/^[A-Fa-f0-9]{64}$/.test(r.key)||!Number.isFinite(r.expiresAt)||r.expiresAt<=Date.now())throw new Error('キーの応答が不正です。');
+    connection.key=r.key;connection.expiresAt=r.expiresAt;delete connection.challenge;delete connection.codeUntil;
+    $('otp').value='';renderAuth();persistConnection();
+  }catch(e){$('authStatus').textContent=String(e.message||e);}finally{authLock(false);}
+}
+function clearConnection(){
+  connection={endpoint:DEFAULT_GAS_URL};$('endpoint').value=DEFAULT_GAS_URL;$('otp').value='';
+  try{localStorage.removeItem(CONNECTION_KEY);}catch(e){$('authStatus').textContent='設定削除に失敗しました。ブラウザのサイトデータを削除してください。';return;}
+  renderAuth();
+}
+$('endpoint').addEventListener('input',changeEndpoint);
+$('requestCode').onclick=requestCode;$('verifyCode').onclick=verifyCode;
+$('clearAuth').onclick=()=>{if(!busy&&!authBusy&&confirm('端末内の接続設定とキーを削除しますか？'))clearConnection();};
+restoreConnection();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!authBusy)renderAuth();});
+setInterval(()=>{if(!authBusy&&((connection.key&&connection.expiresAt<=Date.now())||(connection.challenge&&connection.codeUntil<=Date.now())))renderAuth();},10000);
+
+
+function status(s){$('status').textContent=s}
+function lock(v){busy=v;for(const id of ['fetch','local','clear','endpoint','requestCode','verifyCode','clearAuth'])$(id).disabled=v||authBusy;}
+function openDb(){return new Promise((resolve,reject)=>{const r=indexedDB.open(DB,1);r.onupgradeneeded=()=>r.result.createObjectStore(STORE);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>reject(new Error('他の試験ページを閉じてください'));});}
+async function storage(mode,action){const db=await openDb();try{return await new Promise((resolve,reject)=>{const tx=db.transaction(STORE,mode);let req=action(tx.objectStore(STORE));tx.oncomplete=()=>resolve(req.result);tx.onerror=()=>reject(tx.error||req.error);tx.onabort=()=>reject(tx.error||new Error('保存処理が中断されました'));});}finally{db.close();}}
+const load=()=>storage('readonly',s=>s.get(KEY)),save=o=>storage('readwrite',s=>s.put(o,KEY)),del=()=>storage('readwrite',s=>s.delete(KEY));
+const ms=v=>Number.isFinite(v)?v.toFixed(1)+' ms':'—';
+function stats(obj){$('stats').replaceChildren(...Object.entries(obj).map(([k,v])=>{let el=document.createElement('div');el.className='stat';let b=document.createElement('b');b.textContent=v;el.append(k,b);return el;}));}
+function metrics(a){$('metrics').replaceChildren(...a.map(m=>{let tr=document.createElement('tr');for(const x of [m.table,m.count,m.openMs,m.readMs,m.convertMs,m.state]){let td=document.createElement('td');td.textContent=x;tr.append(td);}return tr;}));$('details').textContent='STATUS空欄：'+a.reduce((n,m)=>n+m.blankStatus,0)+'件 ／ サービス記録モード空欄：'+a.reduce((n,m)=>n+m.blankMode,0)+'件 ／ 座標あり場所：'+a.reduce((n,m)=>n+m.coordinates,0)+'件。空欄は未設定のまま表示。';}
+function option(value,label){const o=document.createElement('option');o.value=value;o.textContent=label;return o;}
+function setData(data){current=data;const k=$('kind');k.replaceChildren(...Object.keys(data?.tables||{}).map(n=>option(n,n+' ('+data.tables[n].length+'件)')));if(data?.tables?.PLACE_MASTER)k.value='PLACE_MASTER';const p=data?.tables?.PLACE_MASTER||[];$('reference').replaceChildren(...p.filter(x=>x.lat!==null&&x.lng!==null).map(x=>option(x.id,x.displayName)));$('near').disabled=!$('reference').options.length;$('nearResults').replaceChildren();$('nearInfo').textContent=$('near').disabled?'有効な座標がありません。':'';search();}
+const norm=v=>String(v??'').normalize('NFKC').toLowerCase().replace(/[\s・]/g,'');
+function name(x){return x.displayName||x.DISPLAY_NAME||x.SERVICE_NAME||x.VEHICLE_NAME||x.OFFICE_NAME||x.MODE_NAME||x.ACTION_NAME||x.TRANSPORT_NAME||x.id}
+function showList(id,a){$(id).replaceChildren(...a.map(s=>{const li=document.createElement('li');li.textContent=s;return li;}));}
+function search(){let rows=current?.tables?.[$('kind').value]||[],q=norm($('query').value),t=performance.now();let found=rows.filter(x=>!q||norm(Object.values(x).join(' ')).includes(q));let dt=performance.now()-t;$('searchInfo').textContent=found.length+'件（最大20件表示）／ 検索 '+ms(dt);showList('results',found.slice(0,20).map(x=>name(x)+(x['市町村']?'　'+x['市町村']:'')));}
+function near(){const rows=current?.tables?.PLACE_MASTER||[],base=rows.find(x=>x.id===$('reference').value);if(!base)return;const t=performance.now();const rad=Math.PI/180;const result=rows.filter(x=>x.lat!==null&&x.lng!==null&&x.id!==base.id).map(x=>{let a=Math.sin((x.lat-base.lat)*rad/2)**2+Math.cos(base.lat*rad)*Math.cos(x.lat*rad)*Math.sin((x.lng-base.lng)*rad/2)**2;return {x,d:6371000*2*Math.asin(Math.sqrt(Math.min(1,a)))};}).sort((a,b)=>a.d-b.d).slice(0,10);$('nearInfo').textContent='検索 '+ms(performance.now()-t)+' ／ 直線距離の近い順';showList('nearResults',result.map(r=>name(r.x)+'　'+Math.round(r.d).toLocaleString()+' m'));}
+async function requestApi(body){
+  const endpoint=connection.endpoint;
+  // 外部の任意URL・クエリ・フラグメントへのキー送信を禁止。
+  if(!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(endpoint))
+    throw new Error('GASの /exec URLを入力してください。/dev URLは使用できません。');
+  
+  const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),90000);
+  try{
+    const response=await fetch(endpoint,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify(body),credentials:'omit',redirect:'follow',cache:'no-store',referrerPolicy:'no-referrer',signal:controller.signal});
+    if(!response.ok)throw new Error('GAS応答エラー HTTP '+response.status+'。デプロイ設定を確認してください。');
+    let result;
+    try{result=await response.json();}catch(e){if(e.name==='AbortError')throw e;throw new Error('GASのJSON応答を取得できません。ウェブアプリのデプロイ設定とバージョンを確認してください。');}
+    if(!result||result.ok!==true)throw new Error(result?.message||'GAS処理が失敗しました。');
+    return result;
+  }catch(e){
+    if(e.name==='AbortError')throw new Error('90秒でタイムアウトしました。通信状況を確認してください。');
+    if(e instanceof TypeError)throw new Error('GASへの通信ができません。回線状態・デプロイのアクセス設定・ブラウザのCORS制限を確認してください。');
+    throw e;
+  }finally{clearTimeout(timer);}
+}
+async function rpc(){
+  if(!connection.key||connection.expiresAt<=Date.now()){renderAuth();throw new Error('先にアクセスキーを取得してください。');}
+  const result=await requestApi({action:'masterSpeedV03',key:connection.key});
+  if(typeof result.json!=='string'||!Array.isArray(result.metrics)||!Array.isArray(result.issues)||typeof result.complete!=='boolean')throw new Error('応答形式が違います。v03のGASを設定してください。');
+  return result;
+}
+async function fetchAll(){if(busy||authBusy)return;lock(true);status('一括取得中…');$('notice').textContent='';try{const t=performance.now(),r=await rpc(),round=performance.now()-t;const bytes=new TextEncoder().encode(r.json).length;const pt=performance.now(),data=JSON.parse(r.json),parse=performance.now()-pt;metrics(r.metrics);let saveMs=null,readMs=null;let note=r.issues.join('\n');if(r.complete){try{let st=performance.now();await save({data,metrics:r.metrics,bytes});saveMs=performance.now()-st;st=performance.now();const saved=await load();readMs=performance.now()-st;if(!saved||saved.data.createdAt!==data.createdAt)throw new Error('保存確認失敗');setData(saved.data);status('取得・端末保存完了：'+new Date(data.createdAt).toLocaleString('ja-JP'));}catch(e){setData(data);status('取得成功・端末保存に失敗（今回の検索のみ可能）');note+='\n'+String(e.message||e);}}else{status('一部マスター取得失敗。以前の保存データは変更していません。');}stats({'取得全体':ms(round),'GAS内部':ms(r.serverMs),'GAS外の待ち時間':ms(Math.max(0,round-r.serverMs)),'JSON変換（GAS）':ms(r.serializeMs),'JSON解析（端末）':ms(parse),'端末保存':ms(saveMs),'端末読込':ms(readMs),'データ容量':(bytes/1024).toFixed(1)+' KiB'});$('notice').textContent=note;}catch(e){status('取得失敗：'+String(e.message||e));}finally{lock(false);}}
+async function localRead(){if(busy||authBusy)return;lock(true);try{let t=performance.now(),o=await load(),dt=performance.now()-t;if(!o){setData(null);metrics([]);stats({});status('保存データなし。一括取得してください。');return;}setData(o.data);metrics(o.metrics);stats({'端末読込':ms(dt),'保存データ容量':(o.bytes/1024).toFixed(1)+' KiB'});status('端末内から読み込み：'+new Date(o.data.createdAt).toLocaleString('ja-JP'));$('notice').textContent='スプレッドシートへの再アクセスなし。';}catch(e){status('端末読込失敗：'+String(e.message||e));}finally{lock(false);}}
+$('fetch').onclick=fetchAll;$('local').onclick=localRead;$('kind').onchange=search;$('query').oninput=search;$('near').onclick=near;$('clear').onclick=async()=>{if(busy||authBusy||!confirm('端末内の試験データと接続設定を削除しますか？'))return;lock(true);try{await del();clearConnection();setData(null);metrics([]);stats({});$('notice').textContent='';status('端末内の試験データを削除しました。');}catch(e){status('削除失敗：'+String(e.message||e));}finally{lock(false);}};localRead();
+</script></body></html>
