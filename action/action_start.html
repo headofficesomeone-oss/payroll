@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>行動記録 試作04</title>
+<title>行動記録 試作05</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f2f5f8;color:#19304a;font:16px system-ui,sans-serif}main{max-width:500px;margin:auto;padding:16px}h1{font-size:20px;margin:5px 0}h2{font-size:26px;margin:8px 0}h3{font-size:17px;margin:16px 0 5px}section,details{background:white;border:1px solid #dce4ec;border-radius:14px;padding:16px;margin:12px 0}button,input,select,textarea{font:inherit;width:100%;border-radius:10px;padding:13px 10px}button{font-weight:700;border:0;background:#245c91;color:white;min-height:52px;margin:4px 0;cursor:pointer}button:disabled{opacity:.45}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.secondary{background:#e8eff6;color:#19304a}.end{background:white;color:#963d38;border:1px solid #b97974}small,.muted{color:#526477}#msg{color:#875000;white-space:pre-wrap}li{padding:8px 0;border-bottom:1px solid #eee;overflow-wrap:anywhere}[hidden]{display:none!important}dialog{width:min(94%,440px);max-height:90dvh;overflow:auto;border:1px solid #dce4ec;border-radius:14px;color:#19304a;padding:20px}dialog::backdrop{background:#0006}label{display:block;font-weight:600;margin:12px 0 5px}input,select,textarea{border:1px solid #b8c8d8;background:white;color:inherit}p{line-height:1.5;margin:8px 0}.support{background:#edf5ef;padding:12px;border-radius:10px;margin:12px 0}.ss{font-size:13px;color:#526477}summary{cursor:pointer;font-weight:600}#history{padding-left:24px}#clock{font-variant-numeric:tabular-nums}textarea{min-height:90px}hr{border:0;border-top:1px solid #dce4ec;margin:14px 0}
+*{box-sizing:border-box}body{margin:0;background:#f2f5f8;color:#19304a;font:16px system-ui,sans-serif}main{max-width:500px;margin:auto;padding:16px}h1{font-size:20px;margin:5px 0}h2{font-size:26px;margin:8px 0}h3{font-size:17px;margin:16px 0 5px}section,details{background:white;border:1px solid #dce4ec;border-radius:14px;padding:16px;margin:12px 0}button,input,select,textarea{font:inherit;width:100%;border-radius:10px;padding:13px 10px}button{font-weight:700;border:0;background:#245c91;color:white;min-height:52px;margin:4px 0;cursor:pointer}button:disabled{opacity:.45}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.secondary{background:#e8eff6;color:#19304a}.end{background:white;color:#963d38;border:1px solid #b97974}small,.muted{color:#526477}#msg{color:#875000;white-space:pre-wrap}li{padding:8px 0;border-bottom:1px solid #eee;overflow-wrap:anywhere}[hidden]{display:none!important}dialog{width:min(94%,440px);max-height:90dvh;overflow:auto;border:1px solid #dce4ec;border-radius:14px;color:#19304a;padding:20px}dialog::backdrop{background:#0006}label{display:block;font-weight:600;margin:12px 0 5px}input,select,textarea{border:1px solid #b8c8d8;background:white;color:inherit}p{line-height:1.5;margin:8px 0}.support{background:#edf5ef;padding:12px;border-radius:10px;margin:12px 0}.ss{font-size:13px;color:#526477}summary{cursor:pointer;font-weight:600}#history{padding-left:24px}#clock{font-variant-numeric:tabular-nums}textarea{min-height:90px}.route{background:#edf5ef;padding:9px;border-radius:8px;font-weight:600;overflow-wrap:anywhere}.steps{padding:8px;margin:6px 0;font-size:14px}hr{border:0;border-top:1px solid #dce4ec;margin:14px 0}
 </style></head><body><main>
-<h1>行動記録　試作04</h1><p id="clock"></p>
+<h1>行動記録　試作05</h1><p id="clock"></p>
 <section><small>現在の状態</small><h2 id="state">読み込み中</h2><p id="info"></p><div id="support" hidden></div><div id="actions"></div><p role="status" id="msg"></p></section>
 <details><summary>行動履歴・テスト操作</summary><p id="pending"></p><p id="sync" class="ss"></p><ol id="history"></ol><div id="tools"></div><div id="archive"></div></details>
 <small>試作版：利用者・サービス等は仮データ。場所は手動入力。個別SS・仮登録・本登録は端末内で模擬処理し、実際の送信は行いません。</small>
@@ -15,7 +15,7 @@ const $=id=>document.getElementById(id);
 const work=new Set(['move','support','office','other','wait']);
 const actions={move:'業務移動開始',support:'支援開始',office:'事務作業開始',other:'その他業務開始',wait:'待機開始',break:'休憩開始',personal:'中抜け開始',finish:'退勤'};
 const labels={depart:'通勤・勤務開始前',resume:'再勤務開始前',move:'業務移動中',support:'支援中',office:'事務作業中',other:'その他業務中',wait:'待機中',break:'休憩中',personal:'中抜け中',finish:'勤務終了'};
-const names={...actions,depart:'自宅出発',resume:'勤務再開（業務開始前）',outing:'外出開始',leg:'支援中の移動開始',stay:'到着・滞在開始',area:'エリア確認',return:'利用者宅への帰路開始',home:'利用者宅到着',board:'乗車',alight:'降車'};
+const names={...actions,depart:'自宅出発',resume:'勤務再開（業務開始前）',outing:'外出開始',leg:'支援中の移動開始',stay:'到着・滞在開始',area:'エリア確認',return:'最終目的地への移動開始',home:'最終目的地到着',board:'乗車',alight:'降車'};
 const services=[['訪問介護','NORMAL'],['総合事業','NORMAL'],['居宅介護','NORMAL'],['重度訪問介護','NORMAL'],['同行援護','OUTING'],['移動支援','DETAIL'],['通院介助','OUTING'],['有償運送','TRANSPORT']];
 const modes={NORMAL:'通常支援',DETAIL:'詳細移動',OUTING:'簡易外出',TRANSPORT:'有償運送'};
 let db,all=[],current=null,busy=false;
@@ -23,8 +23,11 @@ const day=(d=new Date())=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'
 const time=t=>new Date(t).toLocaleTimeString('ja-JP',{hour12:false});
 const last=r=>r.events.at(-1), main=r=>r?.events.findLast(e=>e.kind!=='sub');
 const sub=r=>{let i=r.events.findLastIndex(e=>e.kind!=='sub');return r.events.slice(i+1)};
+const placeOrHome=v=>String(v??'').trim()||'自宅';
+const hhmm=t=>new Date(t).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit',hour12:false});
+const placeField=(id,label,value='')=>({id,label:label+'（空欄＝自宅）',placeholder:'自宅、待合せ場所、駅、施設名など',value});
 const areaOf=r=>{const latest=sub(r).findLast(e=>e.area||e.type==='home');return latest?.type==='home'?'':latest?.area||main(r)?.area||''};
-function openDB(){return new Promise((ok,no)=>{const q=indexedDB.open('action-start-v04',1);q.onupgradeneeded=()=>q.result.createObjectStore('sessions',{keyPath:'id'});q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})}
+function openDB(){return new Promise((ok,no)=>{const q=indexedDB.open('action-start-v05',1);q.onupgradeneeded=()=>q.result.createObjectStore('sessions',{keyPath:'id'});q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})}
 function read(){return new Promise((ok,no)=>{const q=db.transaction('sessions').objectStore('sessions').getAll();q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})}
 function batch(fn){return new Promise((ok,no)=>{const t=db.transaction('sessions','readwrite');fn(t.objectStore('sessions'));t.oncomplete=()=>ok();t.onabort=t.onerror=()=>no(t.error||Error('保存できませんでした'))})}
 const put=r=>batch(s=>s.put(r));
@@ -33,7 +36,40 @@ function btn(parent,label,fn,cls=''){const b=document.createElement('button');b.
 function line(parent,t,cls=''){const p=document.createElement('p');p.className=cls;p.textContent=t;parent.append(p);return p}
 function grid(parent){const g=document.createElement('div');g.className='grid';parent.append(g);return g}
 function disable(){document.querySelectorAll('main button').forEach(b=>b.disabled=busy||!db)}
-function desc(e){let s=names[e.type]||e.type;if(e.user)s+='｜'+e.user+'・'+e.service+'（'+modes[e.mode]+'）';if(e.place)s+='｜'+e.place;if(e.method)s+='｜'+e.method;if(e.area)s+='｜'+e.area+'付近';if(e.vehicle)s+='｜'+e.vehicle;if(e.meter!==undefined&&e.meter!=='')s+='｜メーター '+e.meter+' km';if(e.closedSupport?.places?.length)s+='｜外出先：'+e.closedSupport.places.join('、');return s}
+function desc(e){let s=names[e.type]||e.type;if(e.user)s+='｜'+e.user+'・'+e.service+'（'+modes[e.mode]+'）';if(e.type==='support'&&e.mode==='NORMAL'&&e.startPlace)s+='｜'+e.startPlace;if(e.place)s+='｜'+e.place;if(e.method)s+='｜'+e.method;if(e.area)s+='｜'+e.area+'付近';if(e.vehicle)s+='｜'+e.vehicle;if(e.meter!==undefined&&e.meter!=='')s+='｜メーター '+e.meter+' km';return s}
+function detailedRoute(m,steps,endAt){
+ let points=[], place=placeOrHome(m.startPlace),arrive=m.at,moving=false;
+ const t=x=>hhmm(x)+(day(new Date(x))!==day(new Date(m.at))?'（'+day(new Date(x))+'）':'');
+ function stayUntil(at){points.push(place+'（'+t(arrive)+(at!=null&&at>arrive?'～'+t(at):'')+'）')}
+ for(const e of steps){
+  if(['leg','return'].includes(e.type)){if(!moving)stayUntil(e.at);points.push(e.method||'移動');moving=true}
+  if(['stay','home'].includes(e.type)){place=placeOrHome(e.place);arrive=e.at;moving=false}
+ }
+ if(!moving)stayUntil(endAt);
+ else points.push('移動中');
+ return points.join(' → ');
+}
+function outingRoute(m,closed){return [placeOrHome(m.startPlace),...(closed?.places||[]),placeOrHome(closed?.endPlace)].join(' → ')}
+function addHistory(parent,r){
+ for(let i=0;i<r.events.length;i++){
+  const e=r.events[i];if(e.kind==='sub')continue;
+  const li=document.createElement('li');li.textContent=day(new Date(e.at))+' '+time(e.at)+'　'+desc(e);parent.append(li);
+  if(e.type!=='support')continue;
+  let j=i+1;while(j<r.events.length&&r.events[j].kind==='sub')j++;
+  const steps=r.events.slice(i+1,j),next=r.events[j],closed=next?.closedSupport;
+  const mode=e.mode,matching=closed?.supportAt===e.at;
+  if(mode==='OUTING'){
+   line(li,'開始場所：'+placeOrHome(e.startPlace),'muted');
+   if(next&&matching)line(li,'移動経路：'+outingRoute(e,closed),'route');
+  }else if(mode==='DETAIL'){
+   line(li,'移動経路：'+detailedRoute(e,steps,next?.at),'route');
+  }else if(mode==='TRANSPORT'){
+   for(let z=0;z<steps.length;z++){const v=steps[z];if(v.type==='board'){const stop=steps.slice(z+1).find(x=>x.type==='alight'||x.type==='board');line(li,'移動経路：'+placeOrHome(v.place)+'（'+hhmm(v.at)+'） → '+(v.vehicle||'車')+' → '+(stop?.type==='alight'?placeOrHome(stop.place)+'（'+hhmm(stop.at)+'）':'乗車中'),'route')}}
+  }
+  if(next)line(li,'支援終了：'+time(next.at),'muted');
+  if(steps.length){const d=document.createElement('details');d.className='steps';const sum=document.createElement('summary');sum.textContent='詳細記録（'+steps.length+'件）';d.append(sum);for(const v of steps)line(d,time(v.at)+'　'+desc(v),'muted');li.append(d)}
+ }
+}
 function render(){
  current=select();const m=main(current),k=m?.type, started=current?.events.find(e=>work.has(e.type));
  $('state').textContent=k?labels[k]:'勤務開始前';
@@ -47,14 +83,17 @@ function render(){
   if(a)line(sp,'最終確認エリア：'+a+'付近','ss');
   if(m.mode==='DETAIL'){
    const moving=['leg','return'].includes(ph);
-   line(sp,moving?'移動中：'+(steps.at(-1)?.method||''):'滞在中：'+(steps.at(-1)?.place||'利用者宅'));
-   if(moving){btn(sp,'到着・滞在開始',()=>subAction('stay'));if(ph==='return')btn(sp,'利用者宅到着',()=>subAction('home'),'secondary')}
-   else{btn(sp,'支援中の移動開始',()=>subAction('leg'));if(ph!=='initial'&&ph!=='home')btn(sp,'利用者宅への帰路開始',()=>subAction('return'),'secondary')}
+   line(sp,moving?'移動中：'+(steps.at(-1)?.method||''):'滞在中：'+(steps.at(-1)?.place||placeOrHome(m.startPlace)));
+   if(moving){btn(sp,'到着・滞在開始',()=>subAction('stay'));}
+   else{btn(sp,'支援中の移動開始',()=>subAction('leg'));}
+   line(sp,'移動経路：'+detailedRoute(m,ss),'route');
    btn(sp,'大まかな場所を更新',()=>subAction('area'),'secondary');
   }else if(m.mode==='OUTING'){
-   line(sp,({initial:'支援中（外出前）',outing:'外出中',return:'利用者宅への帰路',home:'利用者宅に到着'})[ph]||'外出中');
-   if(['initial','home'].includes(ph))btn(sp,'外出開始',()=>subAction('outing'));
-   else{btn(sp,'大まかな場所を更新',()=>subAction('area'));if(ph==='outing')btn(sp,'利用者宅への帰路開始',()=>subAction('return'),'secondary');else btn(sp,'利用者宅到着',()=>subAction('home'))}
+   line(sp,ph==='return'?'最終目的地へ移動中':ph==='home'?'最終目的地到着：'+placeOrHome(steps.at(-1)?.place):'外出中');
+   line(sp,'開始場所：'+placeOrHome(m.startPlace),'muted');
+   btn(sp,'大まかな場所を更新',()=>subAction('area'));
+   if(ph==='return')btn(sp,'最終目的地到着',()=>subAction('home'));
+   else if(ph!=='home')btn(sp,'最終目的地への移動開始',()=>subAction('return'),'secondary');
   }else if(m.mode==='TRANSPORT'){
    line(sp,ph==='board'?'乗車中':'乗車前・降車済み');
    btn(sp,ph==='board'?'降車':'乗車',()=>subAction(ph==='board'?'alight':'board'));
@@ -74,11 +113,11 @@ function render(){
   }
   if(started&&!['resume','depart'].includes(k))btn(p,'退勤',()=>transition('finish'),'end');
  }
- $('history').replaceChildren();for(const e of current?.events||[]){const li=document.createElement('li');li.textContent=day(new Date(e.at))+' '+time(e.at)+'　'+(e.kind==='sub'?'↳ ':'')+desc(e);$('history').append(li)}
+ $('history').replaceChildren();if(current)addHistory($('history'),current);
  $('pending').textContent='仮登録・記録中：'+all.filter(r=>r.status!=='final_sim').length+'件';
  const sync=current?.events.findLast(e=>e.sync);$('sync').textContent=sync?'個別SS更新（模擬）：'+time(sync.at)+' '+sync.sync:'個別SS更新なし';
  $('tools').replaceChildren();if(current){btn($('tools'),'最後の記録を取り消す',undo,'secondary');btn($('tools'),'表示中のテスト記録を削除',reset,'end')}
- $('archive').replaceChildren();for(const r of all.filter(r=>r.status==='final_sim')){const d=document.createElement('details'),s=document.createElement('summary');s.textContent=r.date+' 本登録済み（模擬）';d.append(s);for(const e of r.events)line(d,time(e.at)+' '+desc(e));$('archive').append(d)}
+ $('archive').replaceChildren();for(const r of all.filter(r=>r.status==='final_sim')){const d=document.createElement('details'),s=document.createElement('summary');s.textContent=r.date+' 本登録済み（模擬）';d.append(s);const ol=document.createElement('ol');d.append(ol);addHistory(ol,r);$('archive').append(d)}
  disable();
 }
 async function refresh(){all=await read();render()}
@@ -105,7 +144,7 @@ function depart(resume){return run(async()=>{
  $('msg').textContent='端末内に保存しました。';
 })}
 async function offNotice(r){if(!r.gpsChanged)return;const v=await ask('位置情報の確認','今回の勤務のためにONにした位置情報は、必要に応じてスマホの設定からOFFに戻せます。',[['OFFに戻した','off'],['ONのままにする','keep']]);if(v)await put({...r,gpsChanged:false,gpsOffResponse:v})}
-async function supportForm(){const q=await form('支援開始','利用者とサービスを選択してください。',[{id:'user',label:'利用者（仮）',options:['利用者A','利用者B','利用者C']},{id:'service',label:'サービス',options:services.map(s=>s[0])},{id:'modeChoice',label:'記録モード',options:['サービスに合わせる','通常支援','詳細移動','簡易外出','有償運送']}],'支援開始');if(!q)return null;const mode=q.modeChoice==='サービスに合わせる'?services.find(s=>s[0]===q.service)[1]:Object.keys(modes).find(k=>modes[k]===q.modeChoice);return {user:q.user,service:q.service,mode}}
+async function supportForm(){const q=await form('支援開始','利用者とサービスを選択してください。',[{id:'user',label:'利用者（仮）',options:['利用者A','利用者B','利用者C']},{id:'service',label:'サービス',options:services.map(s=>s[0])},{id:'modeChoice',label:'記録モード',options:['サービスに合わせる','通常支援','詳細移動','簡易外出','有償運送']},placeField('startPlace','支援開始場所')],'支援開始');if(!q)return null;const mode=q.modeChoice==='サービスに合わせる'?services.find(s=>s[0]===q.service)[1]:Object.keys(modes).find(k=>modes[k]===q.modeChoice);return {user:q.user,service:q.service,mode,startPlace:placeOrHome(q.startPlace)}}
 function transition(type){return run(async()=>{
  const m=main(current);if(!m||m.type==='finish'||type===m.type&&type!=='support')return;
  if(['resume','depart'].includes(m.type)&&!work.has(type))return;
@@ -115,28 +154,35 @@ function transition(type){return run(async()=>{
   if(m.mode==='TRANSPORT'&&p==='board'){ $('msg').textContent='降車を記録してから次の行動へ進んでください。';return}
   if(m.mode==='DETAIL'&&['leg','return'].includes(p)){ $('msg').textContent='到着・滞在開始を記録してから次の行動へ進んでください。';return}
   if(m.mode==='OUTING'){
-   const suggested=[...new Set(ss.filter(e=>e.area).map(e=>e.area+'付近'))].join('\n');
-   const q=await form('今回の外出先','立ち寄った場所を1行ずつ入力します。候補は必要に応じて修正してください。外出しなかった場合は空欄で構いません。',[{id:'places',label:'行き先',textarea:true,value:suggested,required:ss.some(e=>e.type==='outing')}],'記録して次へ');if(!q)return;
-   closedSupport={supportAt:m.at,places:q.places.split(/\n+/).map(x=>x.trim()).filter(Boolean)};
+   const known=ss.findLast(e=>e.type==='home');
+   const beforeReturn=ss.findIndex(e=>e.type==='return');
+   const candidates=(beforeReturn<0?ss:ss.slice(0,beforeReturn)).filter(e=>e.area).map(e=>e.area+'付近');
+   const suggested=candidates.filter((v,i)=>i===0||v!==candidates[i-1]).join('\n');
+   const q=await form('移動経路の確認','開始場所：'+placeOrHome(m.startPlace)+'。途中の行き先は順番に入力します。直接移動した場合は途中地点を空欄にできます。',[{id:'places',label:'途中の行き先（任意・1行ずつ）',textarea:true,value:suggested},placeField('endPlace','支援終了場所',known?.place||'')],'記録して次へ');if(!q)return;
+   closedSupport={supportAt:m.at,places:q.places.split(/\n+/).map(x=>x.trim()).filter(Boolean),endPlace:placeOrHome(q.endPlace)};
+  }else if(m.mode==='DETAIL'){
+   closedSupport={supportAt:m.at,endPlace:placeOrHome(ss.findLast(e=>['stay','home'].includes(e.type))?.place||m.startPlace)};
   }
+
  }
  let detail={};if(type==='support'){detail=await supportForm();if(!detail)return}
  if(type==='finish'&&!await ask('退勤','本日の勤務を仮登録（模擬）しますか？',[['退勤する',true],['戻る',false]]))return;
- const ev={type,at,...detail,sync:(m.type==='support'?'支援終了・':'')+actions[type]};if(closedSupport)ev.closedSupport=closedSupport;
+ const ev={type,at,...detail,sync:(m.type==='support'?'支援終了・':'')+actions[type]+(type==='support'&&detail.mode==='OUTING'?'（外出開始）':'')};if(closedSupport)ev.closedSupport=closedSupport;
  const r={...current,status:type==='finish'?'temp_sim':'recording',events:[...current.events,ev]};await put(r);await refresh();$('msg').textContent=type==='finish'?'仮登録（模擬）しました。':'端末内に保存しました。';if(type==='finish')await offNotice(r)
 })}
 const areaField={id:'area',label:'大まかなエリア（任意）',placeholder:'例：○○駅、商業施設名'};
-const methodField={id:'method',label:'移動手段',options:['徒歩','車両','電車','バス','タクシー','その他']};
+const methodField={id:'method',label:'移動手段',options:['車','徒歩','電車','バス','タクシー','その他']};
 function subAction(type){return run(async()=>{
  const m=main(current);if(m?.type!=='support')return;const at=Date.now();validTime(at);let fields=[];
  if(type==='leg'||type==='return'&&m.mode==='DETAIL')fields=[methodField];
- if(type==='stay')fields=[{id:'place',label:'到着場所',required:true},areaField];
+ if(type==='stay')fields=[placeField('place','到着場所'),areaField];
+ if(type==='home')fields=[placeField('place','最終目的地')];
  if(type==='area')fields=[{...areaField,label:'大まかなエリア',required:true,value:areaOf(current)}];
  if(type==='outing')fields=[];
- if(type==='board')fields=[{id:'place',label:'乗車場所',required:true},{id:'vehicle',label:'車両（仮）',options:['社用車1','社用車2','自家用車','その他']},{id:'meter',label:'メーター（km・任意）',type:'number'},areaField];
- if(type==='alight')fields=[{id:'place',label:'降車場所',required:true},{id:'meter',label:'メーター（km・任意）',type:'number'},areaField];
+ if(type==='board')fields=[placeField('place','乗車場所'),{id:'vehicle',label:'車両（仮）',options:['社用車1','社用車2','自家用車','その他']},{id:'meter',label:'メーター（km・任意）',type:'number'},areaField];
+ if(type==='alight')fields=[placeField('place','降車場所'),{id:'meter',label:'メーター（km・任意）',type:'number'},areaField];
  let q=fields.length?await form(names[type],'',fields):{};if(!q)return;
- if(type==='home')q.place='利用者宅';
+ if(['stay','home','board','alight'].includes(type))q.place=placeOrHome(q.place);
  if(q.area)q.area=q.area.replace(/(付近|周辺)$/,'').trim();
  if(type==='area'&&!q.area)return;
  const prev=areaOf(current);const sync=['outing','return','home','board','alight'].includes(type)?names[type]:q.area&&q.area!==prev?q.area+'付近':null;
