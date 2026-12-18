@@ -1,3 +1,151 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>行動記録 試作03</title><style>*{box-sizing:border-box}body{margin:0;background:#f2f5f8;color:#19304a;font:16px system-ui,sans-serif}main{max-width:500px;margin:auto;padding:16px}h1{font-size:20px}h2{font-size:26px}section,details{background:white;border:1px solid #dce4ec;border-radius:14px;padding:16px;margin:12px 0}button{font:inherit;font-weight:700;border:0;border-radius:10px;background:#245c91;color:white;padding:15px 8px;min-height:52px;width:100%;margin:4px 0}button:disabled{opacity:.45}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.secondary{background:#e8eff6;color:#19304a}.end{background:white;color:#963d38;border:1px solid #b97974}small{color:#526477}#msg{color:#875000}li{padding:7px 0;border-bottom:1px solid #eee}[hidden]{display:none!important}dialog{width:min(90%,420px);border:1px solid #dce4ec;border-radius:14px;color:#19304a;padding:20px}dialog::backdrop{background:#0006}</style></head><body><main><h1>行動記録　試作03</h1><p id="clock"></p><section><small>現在の状態</small><h2 id="state">読み込み中</h2><p id="info"></p><div id="actions" class="grid"></div><button id="depart" hidden>自宅出発</button><button id="resume" hidden>勤務再開</button><button id="finish" class="end" hidden>退勤</button><p id="msg" role="status"></p></section><details><summary>行動履歴・テスト操作</summary><p id="pending"></p><ol id="history"></ol><button id="undo" class="secondary" hidden>最後の記録を取り消す</button><button id="reset" class="end" hidden>表示中のテスト記録を削除</button><div id="archive"></div></details><small>試作版：仮登録・本登録は端末内での模擬処理です。外部送信・マスター取得・オフライン起動用PWAは未実装です。</small></main><dialog id="dialog"><h2 id="dt"></h2><p id="dm"></p><div id="choices"></div></dialog><script>
-'use strict';const $=id=>document.getElementById(id),work=new Set(['move','support','office','other','wait']),actions={move:'業務移動開始',support:'支援開始',office:'事務作業開始',other:'その他業務開始',wait:'待機開始',break:'休憩開始',personal:'中抜け開始'},labels={depart:'通勤・勤務開始前',resume:'再勤務開始前',move:'業務移動中',support:'支援中',office:'事務作業中',other:'その他業務中',wait:'待機中',break:'休憩中',personal:'中抜け中',finish:'勤務終了'},names={...actions,depart:'自宅出発',resume:'勤務再開（業務開始前）',finish:'退勤'};let db,all=[],current=null,busy=false;const day=(d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`,time=t=>new Date(t).toLocaleTimeString('ja-JP',{hour12:false}),last=r=>r.events.at(-1);function openDB(){return new Promise((ok,no)=>{const q=indexedDB.open('action-start-v03',1);q.onupgradeneeded=()=>q.result.createObjectStore('sessions',{keyPath:'id'});q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})}function read(){return new Promise((ok,no)=>{const q=db.transaction('sessions').objectStore('sessions').getAll();q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})}function batch(fn){return new Promise((ok,no)=>{const t=db.transaction('sessions','readwrite');fn(t.objectStore('sessions'));t.oncomplete=()=>ok();t.onabort=t.onerror=()=>no(t.error)})}function put(r){return batch(s=>s.put(r))}function select(){const a=all.filter(r=>r.status!=='final_sim').sort((a,b)=>b.events[0].at-a.events[0].at);return a.find(r=>last(r).type!=='finish')||a[0]||null}function render(){current=select();const k=current&&last(current).type,started=current?.events.find(e=>work.has(e.type));$('state').textContent=k?labels[k]:'勤務開始前';$('info').textContent=!k?'':k==='depart'?'自宅出発 '+time(last(current).at):k==='resume'?'勤務再開 '+time(last(current).at):k==='finish'?'退勤 '+time(last(current).at)+' ／ 仮登録（模擬）': '開始 '+time(last(current).at)+' ／ 出勤 '+time(started.at);$('depart').hidden=!!k&&k!=='finish';$('depart').textContent=k==='finish'?'前回分を本登録して自宅出発':'自宅出発';$('resume').hidden=k!=='finish';$('finish').hidden=!started||['finish','resume'].includes(k);$('actions').replaceChildren();if(k&&k!=='finish'){for(const [type,label] of Object.entries(actions)){if(type===k&&type!=='support'||(['depart','resume'].includes(k)&&!work.has(type)))continue;const b=document.createElement('button');b.textContent=label;if(['wait','break','personal'].includes(type))b.className='secondary';b.onclick=()=>record(type);$('actions').append(b)}}$('history').replaceChildren();for(const e of current?.events||[]){const li=document.createElement('li');li.textContent=day(new Date(e.at))+' '+time(e.at)+'　'+names[e.type];$('history').append(li)}$('pending').textContent='仮登録・記録中：'+all.filter(r=>r.status!=='final_sim').length+'件';$('archive').replaceChildren();for(const r of all.filter(r=>r.status==='final_sim')){const p=document.createElement('p');p.textContent=r.date+' ／ 本登録済み（模擬・端末内保持）';$('archive').append(p)}$('undo').hidden=!current;$('reset').hidden=!current;disable()}function disable(){document.querySelectorAll('main button').forEach(b=>b.disabled=busy||!db)}async function refresh(){all=await read();render()}async function run(fn){if(busy||!db)return;busy=true;disable();$('msg').textContent='';try{await refresh();await fn();await refresh()}catch(e){$('msg').textContent=e.message||String(e)}finally{busy=false;disable()}}function ask(title,msg,options){return new Promise(resolve=>{const d=$('dialog');$('dt').textContent=title;$('dm').textContent=msg;$('choices').replaceChildren();let done=false;const end=v=>{if(done)return;done=true;d.close();resolve(v)};d.oncancel=e=>{e.preventDefault();end(null)};for(const [label,value] of options){const b=document.createElement('button');b.textContent=label;b.onclick=()=>end(value);$('choices').append(b)}d.showModal()})}function gps(){return new Promise((ok,no)=>{if(!navigator.geolocation||!window.isSecureContext)return no(Error('HTTPSで開いてください。'));navigator.geolocation.getCurrentPosition(()=>ok(),e=>no(e),{enableHighAccuracy:true,timeout:12000,maximumAge:0})})}async function gpsCheck(){if(!window.isSecureContext||!navigator.geolocation)throw Error('HTTPSで開いてください。');let changed=false;while(true){$('msg').textContent='位置情報を確認中…';try{await gps();$('msg').textContent='';return {changed}}catch(e){const answer=await ask('位置情報の確認','位置情報を取得できません。端末の位置情報、Chromeの許可、電波状況を確認してください。今回、端末の位置情報をOFFからONに変更した場合だけ「ONにした」を選んでください。',[['OFFからONにした','changed'],['設定変更なし・再確認','retry'],['中止','cancel']]);if(!answer||answer==='cancel'){ $('msg').textContent='開始を中止しました。';return null}if(answer==='changed')changed=true}}}async function offNotice(r){if(!r.gpsChanged)return;const v=await ask('位置情報の確認','今回の勤務のためにONにした位置情報は、必要に応じてスマホの設定からOFFに戻せます。',[['OFFに戻した','off'],['ONのままにする','keep']]);if(v)await put({...r,gpsChanged:v==='keep',gpsOffResponse:v})}function validTime(r,at){if(r&&at<last(r).at)throw Error('端末時刻を確認してください。')}
-$('depart').onclick=()=>run(async()=>{if(current&&last(current).type!=='finish')return;const at=Date.now();validTime(current,at);if(current&&current.date===day()&&!await ask('新しい勤務','前回分を本登録（模擬）して別の勤務を開始しますか？ 急な追加支援なら勤務再開を選んでください。',[['新しい勤務を開始',true],['戻る',false]]))return;const g=await gpsCheck();if(!g)return;const prior=current;await batch(s=>{if(prior)s.put({...prior,status:'final_sim',finalAt:Date.now()});s.add({id:crypto.randomUUID(),date:day(new Date(at)),status:'recording',gpsChanged:g.changed,events:[{type:'depart',at}]})});$('msg').textContent='端末内に保存しました。'});$('resume').onclick=()=>run(async()=>{if(!current||last(current).type!=='finish')return;const at=Date.now();validTime(current,at);const g=await gpsCheck();if(!g)return;await put({...current,status:'recording',gpsChanged:current.gpsChanged||g.changed,events:[...current.events,{type:'resume',at}]});$('msg').textContent='勤務再開を保存しました。最初の業務開始から労働時間になります。'});function record(type){return run(async()=>{if(!current||last(current).type==='finish')return;const at=Date.now();validTime(current,at);const r={...current,status:type==='finish'?'temp_sim':'recording',events:[...current.events,{type,at}]};await put(r);await refresh();$('msg').textContent=type==='finish'?'仮登録（模擬）しました。':'端末内に保存しました。';if(type==='finish')await offNotice(r)})}$('finish').onclick=()=>record('finish');$('undo').onclick=()=>run(async()=>{if(!current||!confirm('最後の記録を取り消しますか？ 誤操作の訂正専用です。'))return;if(current.events.length===1)await batch(s=>s.delete(current.id));else{const events=current.events.slice(0,-1);await put({...current,events,status:events.at(-1).type==='finish'?'temp_sim':'recording'})}});$('reset').onclick=()=>run(async()=>{if(current&&confirm('表示中のテスト記録を削除しますか？'))await batch(s=>s.delete(current.id))});function clock(){$('clock').textContent=new Date().toLocaleString('ja-JP')}clock();setInterval(clock,1000);(async()=>{try{db=await openDB();await refresh();const reload=()=>{if(!busy)refresh().catch(e=>$('msg').textContent=e.message)};window.addEventListener('pageshow',reload);document.addEventListener('visibilitychange',()=>{if(!document.hidden)reload()})}catch(e){$('state').textContent='保存機能を利用できません';$('msg').textContent=e.message;disable()}})();</script></body></html>
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>行動記録 試作04</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f8;color:#19304a;font:16px system-ui,sans-serif}main{max-width:500px;margin:auto;padding:16px}h1{font-size:20px;margin:5px 0}h2{font-size:26px;margin:8px 0}h3{font-size:17px;margin:16px 0 5px}section,details{background:white;border:1px solid #dce4ec;border-radius:14px;padding:16px;margin:12px 0}button,input,select,textarea{font:inherit;width:100%;border-radius:10px;padding:13px 10px}button{font-weight:700;border:0;background:#245c91;color:white;min-height:52px;margin:4px 0;cursor:pointer}button:disabled{opacity:.45}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.secondary{background:#e8eff6;color:#19304a}.end{background:white;color:#963d38;border:1px solid #b97974}small,.muted{color:#526477}#msg{color:#875000;white-space:pre-wrap}li{padding:8px 0;border-bottom:1px solid #eee;overflow-wrap:anywhere}[hidden]{display:none!important}dialog{width:min(94%,440px);max-height:90dvh;overflow:auto;border:1px solid #dce4ec;border-radius:14px;color:#19304a;padding:20px}dialog::backdrop{background:#0006}label{display:block;font-weight:600;margin:12px 0 5px}input,select,textarea{border:1px solid #b8c8d8;background:white;color:inherit}p{line-height:1.5;margin:8px 0}.support{background:#edf5ef;padding:12px;border-radius:10px;margin:12px 0}.ss{font-size:13px;color:#526477}summary{cursor:pointer;font-weight:600}#history{padding-left:24px}#clock{font-variant-numeric:tabular-nums}textarea{min-height:90px}hr{border:0;border-top:1px solid #dce4ec;margin:14px 0}
+</style></head><body><main>
+<h1>行動記録　試作04</h1><p id="clock"></p>
+<section><small>現在の状態</small><h2 id="state">読み込み中</h2><p id="info"></p><div id="support" hidden></div><div id="actions"></div><p role="status" id="msg"></p></section>
+<details><summary>行動履歴・テスト操作</summary><p id="pending"></p><p id="sync" class="ss"></p><ol id="history"></ol><div id="tools"></div><div id="archive"></div></details>
+<small>試作版：利用者・サービス等は仮データ。場所は手動入力。個別SS・仮登録・本登録は端末内で模擬処理し、実際の送信は行いません。</small>
+</main><dialog id="dialog"><form id="form"><h2 id="dt"></h2><p id="dm"></p><div id="fields"></div><div id="choices"></div></form></dialog>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const work=new Set(['move','support','office','other','wait']);
+const actions={move:'業務移動開始',support:'支援開始',office:'事務作業開始',other:'その他業務開始',wait:'待機開始',break:'休憩開始',personal:'中抜け開始',finish:'退勤'};
+const labels={depart:'通勤・勤務開始前',resume:'再勤務開始前',move:'業務移動中',support:'支援中',office:'事務作業中',other:'その他業務中',wait:'待機中',break:'休憩中',personal:'中抜け中',finish:'勤務終了'};
+const names={...actions,depart:'自宅出発',resume:'勤務再開（業務開始前）',outing:'外出開始',leg:'支援中の移動開始',stay:'到着・滞在開始',area:'エリア確認',return:'利用者宅への帰路開始',home:'利用者宅到着',board:'乗車',alight:'降車'};
+const services=[['訪問介護','NORMAL'],['総合事業','NORMAL'],['居宅介護','NORMAL'],['重度訪問介護','NORMAL'],['同行援護','OUTING'],['移動支援','DETAIL'],['通院介助','OUTING'],['有償運送','TRANSPORT']];
+const modes={NORMAL:'通常支援',DETAIL:'詳細移動',OUTING:'簡易外出',TRANSPORT:'有償運送'};
+let db,all=[],current=null,busy=false;
+const day=(d=new Date())=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+const time=t=>new Date(t).toLocaleTimeString('ja-JP',{hour12:false});
+const last=r=>r.events.at(-1), main=r=>r?.events.findLast(e=>e.kind!=='sub');
+const sub=r=>{let i=r.events.findLastIndex(e=>e.kind!=='sub');return r.events.slice(i+1)};
+const areaOf=r=>{const latest=sub(r).findLast(e=>e.area||e.type==='home');return latest?.type==='home'?'':latest?.area||main(r)?.area||''};
+function openDB(){return new Promise((ok,no)=>{const q=indexedDB.open('action-start-v04',1);q.onupgradeneeded=()=>q.result.createObjectStore('sessions',{keyPath:'id'});q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})}
+function read(){return new Promise((ok,no)=>{const q=db.transaction('sessions').objectStore('sessions').getAll();q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})}
+function batch(fn){return new Promise((ok,no)=>{const t=db.transaction('sessions','readwrite');fn(t.objectStore('sessions'));t.oncomplete=()=>ok();t.onabort=t.onerror=()=>no(t.error||Error('保存できませんでした'))})}
+const put=r=>batch(s=>s.put(r));
+function select(){const a=all.filter(r=>r.status!=='final_sim').sort((a,b)=>b.events[0].at-a.events[0].at);return a.find(r=>main(r).type!=='finish')||a[0]||null}
+function btn(parent,label,fn,cls=''){const b=document.createElement('button');b.type='button';b.textContent=label;b.className=cls;b.onclick=fn;parent.append(b);return b}
+function line(parent,t,cls=''){const p=document.createElement('p');p.className=cls;p.textContent=t;parent.append(p);return p}
+function grid(parent){const g=document.createElement('div');g.className='grid';parent.append(g);return g}
+function disable(){document.querySelectorAll('main button').forEach(b=>b.disabled=busy||!db)}
+function desc(e){let s=names[e.type]||e.type;if(e.user)s+='｜'+e.user+'・'+e.service+'（'+modes[e.mode]+'）';if(e.place)s+='｜'+e.place;if(e.method)s+='｜'+e.method;if(e.area)s+='｜'+e.area+'付近';if(e.vehicle)s+='｜'+e.vehicle;if(e.meter!==undefined&&e.meter!=='')s+='｜メーター '+e.meter+' km';if(e.closedSupport?.places?.length)s+='｜外出先：'+e.closedSupport.places.join('、');return s}
+function render(){
+ current=select();const m=main(current),k=m?.type, started=current?.events.find(e=>work.has(e.type));
+ $('state').textContent=k?labels[k]:'勤務開始前';
+ $('info').textContent=!k?'':k==='depart'?'自宅出発 '+time(m.at):k==='resume'?'勤務再開 '+time(m.at):k==='finish'?'退勤 '+time(m.at)+' ／ 仮登録（模擬）':'開始 '+time(m.at)+' ／ 出勤 '+time(started.at);
+ const p=$('actions'),sp=$('support');p.replaceChildren();sp.replaceChildren();sp.hidden=k!=='support';
+ if(!k)btn(p,'自宅出発',()=>depart(false));
+ else if(k==='finish'){btn(p,'勤務再開',()=>depart(true));btn(p,'前回分を本登録して自宅出発',()=>depart(false),'secondary')}
+ else if(k==='support'){
+  sp.className='support';line(sp,m.user+'・'+m.service);line(sp,modes[m.mode]+'モード','muted');
+  const ss=sub(current), steps=ss.filter(e=>e.type!=='area'), ph=steps.at(-1)?.type||'initial',a=areaOf(current);
+  if(a)line(sp,'最終確認エリア：'+a+'付近','ss');
+  if(m.mode==='DETAIL'){
+   const moving=['leg','return'].includes(ph);
+   line(sp,moving?'移動中：'+(steps.at(-1)?.method||''):'滞在中：'+(steps.at(-1)?.place||'利用者宅'));
+   if(moving){btn(sp,'到着・滞在開始',()=>subAction('stay'));if(ph==='return')btn(sp,'利用者宅到着',()=>subAction('home'),'secondary')}
+   else{btn(sp,'支援中の移動開始',()=>subAction('leg'));if(ph!=='initial'&&ph!=='home')btn(sp,'利用者宅への帰路開始',()=>subAction('return'),'secondary')}
+   btn(sp,'大まかな場所を更新',()=>subAction('area'),'secondary');
+  }else if(m.mode==='OUTING'){
+   line(sp,({initial:'支援中（外出前）',outing:'外出中',return:'利用者宅への帰路',home:'利用者宅に到着'})[ph]||'外出中');
+   if(['initial','home'].includes(ph))btn(sp,'外出開始',()=>subAction('outing'));
+   else{btn(sp,'大まかな場所を更新',()=>subAction('area'));if(ph==='outing')btn(sp,'利用者宅への帰路開始',()=>subAction('return'),'secondary');else btn(sp,'利用者宅到着',()=>subAction('home'))}
+  }else if(m.mode==='TRANSPORT'){
+   line(sp,ph==='board'?'乗車中':'乗車前・降車済み');
+   btn(sp,ph==='board'?'降車':'乗車',()=>subAction(ph==='board'?'alight':'board'));
+   if(ph==='board')btn(sp,'大まかな場所を更新',()=>subAction('area'),'secondary');
+  }
+  line(p,'支援後の行動','muted');const g=grid(p);
+  for(const a of ['move','wait','break'])btn(g,actions[a],()=>transition(a),a==='move'?'':'secondary');
+  btn(g,'次の支援開始',()=>transition('support'),'secondary');
+  const d=document.createElement('details');const sum=document.createElement('summary');sum.textContent='その他の行動';d.append(sum);p.append(d);
+  for(const a of ['office','other','personal'])btn(d,actions[a],()=>transition(a),'secondary');
+  btn(p,'退勤',()=>transition('finish'),'end');
+ }else{
+  const g=grid(p);
+  for(const a of ['move','support','office','other','wait','break','personal']){
+   if(a===k||(['depart','resume'].includes(k)&&!work.has(a)))continue;
+   btn(g,actions[a],()=>transition(a),['wait','break','personal'].includes(a)?'secondary':'');
+  }
+  if(started&&!['resume','depart'].includes(k))btn(p,'退勤',()=>transition('finish'),'end');
+ }
+ $('history').replaceChildren();for(const e of current?.events||[]){const li=document.createElement('li');li.textContent=day(new Date(e.at))+' '+time(e.at)+'　'+(e.kind==='sub'?'↳ ':'')+desc(e);$('history').append(li)}
+ $('pending').textContent='仮登録・記録中：'+all.filter(r=>r.status!=='final_sim').length+'件';
+ const sync=current?.events.findLast(e=>e.sync);$('sync').textContent=sync?'個別SS更新（模擬）：'+time(sync.at)+' '+sync.sync:'個別SS更新なし';
+ $('tools').replaceChildren();if(current){btn($('tools'),'最後の記録を取り消す',undo,'secondary');btn($('tools'),'表示中のテスト記録を削除',reset,'end')}
+ $('archive').replaceChildren();for(const r of all.filter(r=>r.status==='final_sim')){const d=document.createElement('details'),s=document.createElement('summary');s.textContent=r.date+' 本登録済み（模擬）';d.append(s);for(const e of r.events)line(d,time(e.at)+' '+desc(e));$('archive').append(d)}
+ disable();
+}
+async function refresh(){all=await read();render()}
+async function run(fn){if(busy||!db)return;busy=true;disable();$('msg').textContent='';try{await refresh();await fn();await refresh()}catch(e){$('msg').textContent=e.message||String(e)}finally{busy=false;disable()}}
+function form(title,message,fields=[],submit='記録する',options=null){
+ return new Promise(resolve=>{const d=$('dialog'),f=$('form');$('dt').textContent=title;$('dm').textContent=message;$('dm').hidden=!message;$('fields').replaceChildren();$('choices').replaceChildren();
+ const inputs={};for(const q of fields){const l=document.createElement('label');l.textContent=q.label;l.htmlFor='f_'+q.id;$('fields').append(l);const el=document.createElement(q.options?'select':q.textarea?'textarea':'input');el.id=l.htmlFor;el.required=!!q.required;if(q.options){for(const opt of q.options){const o=document.createElement('option');o.textContent=opt;o.value=opt;el.append(o)}}else if(!q.textarea){el.type=q.type||'text';if(q.type==='number'){el.min='0';el.step='0.1'}}el.value=q.value??(q.options?q.options[0]:'');el.placeholder=q.placeholder||'';el.maxLength=500;inputs[q.id]=el;$('fields').append(el)}
+ let done=false;const end=v=>{if(done)return;done=true;d.close();resolve(v)};d.oncancel=e=>{e.preventDefault();end(null)};
+ f.onsubmit=e=>{e.preventDefault();const result={};for(const [id,el] of Object.entries(inputs)){result[id]=el.value.trim();if(el.required&&!result[id]){el.focus();return}}end(result)};
+ if(options){for(const [l,v] of options)btn($('choices'),l,()=>end(v));}else{const b=btn($('choices'),submit,()=>{});b.type='submit';btn($('choices'),'戻る',()=>end(null),'secondary')}
+ d.showModal();
+ })
+}
+const ask=(t,m,o)=>form(t,m,[],'',o);
+function gps(){return new Promise((ok,no)=>{if(!navigator.geolocation||!isSecureContext)return no(Error('HTTPSで開いてください。'));navigator.geolocation.getCurrentPosition(()=>ok(),no,{enableHighAccuracy:true,timeout:12000,maximumAge:0})})}
+async function gpsCheck(){if(!isSecureContext||!navigator.geolocation)throw Error('HTTPSで開いてください。');let changed=false;while(true){$('msg').textContent='位置情報を確認中…';try{await gps();$('msg').textContent='';return {changed}}catch(e){const a=await ask('位置情報の確認','端末の位置情報、Chromeの許可、電波状況を確認してください。端末の位置情報をOFFからONにした場合だけ該当するボタンを選んでください。',[['OFFからONにした','changed'],['設定変更なし・再確認','retry'],['中止','cancel']]);if(!a||a==='cancel'){$('msg').textContent='開始を中止しました。';return null}if(a==='changed')changed=true}}}
+function validTime(at){if(current&&at<last(current).at)throw Error('端末時刻を確認してください。')}
+function depart(resume){return run(async()=>{
+ if(current&&main(current).type!=='finish'||resume&&!current)return;const at=Date.now();validTime(at);
+ if(!resume&&current&&current.date===day()&&!await ask('新しい勤務','追加支援は「勤務再開」を選んでください。前回分を本登録（模擬）して新しい勤務を開始しますか？',[['新しい勤務を開始',true],['戻る',false]]))return;
+ const g=await gpsCheck();if(!g)return;
+ if(resume){await put({...current,status:'recording',gpsChanged:!!g.changed,events:[...current.events,{type:'resume',at,sync:'勤務再開'}]})}
+ else await batch(s=>{if(current)s.put({...current,status:'final_sim',finalAt:Date.now()});s.add({id:crypto.randomUUID(),date:day(new Date(at)),status:'recording',gpsChanged:g.changed,events:[{type:'depart',at,sync:'自宅出発（座標なし）'}]})});
+ $('msg').textContent='端末内に保存しました。';
+})}
+async function offNotice(r){if(!r.gpsChanged)return;const v=await ask('位置情報の確認','今回の勤務のためにONにした位置情報は、必要に応じてスマホの設定からOFFに戻せます。',[['OFFに戻した','off'],['ONのままにする','keep']]);if(v)await put({...r,gpsChanged:false,gpsOffResponse:v})}
+async function supportForm(){const q=await form('支援開始','利用者とサービスを選択してください。',[{id:'user',label:'利用者（仮）',options:['利用者A','利用者B','利用者C']},{id:'service',label:'サービス',options:services.map(s=>s[0])},{id:'modeChoice',label:'記録モード',options:['サービスに合わせる','通常支援','詳細移動','簡易外出','有償運送']}],'支援開始');if(!q)return null;const mode=q.modeChoice==='サービスに合わせる'?services.find(s=>s[0]===q.service)[1]:Object.keys(modes).find(k=>modes[k]===q.modeChoice);return {user:q.user,service:q.service,mode}}
+function transition(type){return run(async()=>{
+ const m=main(current);if(!m||m.type==='finish'||type===m.type&&type!=='support')return;
+ if(['resume','depart'].includes(m.type)&&!work.has(type))return;
+ const at=Date.now();validTime(at);let closedSupport;
+ if(m.type==='support'){
+  const ss=sub(current),p=ss.filter(e=>e.type!=='area').at(-1)?.type||'initial';
+  if(m.mode==='TRANSPORT'&&p==='board'){ $('msg').textContent='降車を記録してから次の行動へ進んでください。';return}
+  if(m.mode==='DETAIL'&&['leg','return'].includes(p)){ $('msg').textContent='到着・滞在開始を記録してから次の行動へ進んでください。';return}
+  if(m.mode==='OUTING'){
+   const suggested=[...new Set(ss.filter(e=>e.area).map(e=>e.area+'付近'))].join('\n');
+   const q=await form('今回の外出先','立ち寄った場所を1行ずつ入力します。候補は必要に応じて修正してください。外出しなかった場合は空欄で構いません。',[{id:'places',label:'行き先',textarea:true,value:suggested,required:ss.some(e=>e.type==='outing')}],'記録して次へ');if(!q)return;
+   closedSupport={supportAt:m.at,places:q.places.split(/\n+/).map(x=>x.trim()).filter(Boolean)};
+  }
+ }
+ let detail={};if(type==='support'){detail=await supportForm();if(!detail)return}
+ if(type==='finish'&&!await ask('退勤','本日の勤務を仮登録（模擬）しますか？',[['退勤する',true],['戻る',false]]))return;
+ const ev={type,at,...detail,sync:(m.type==='support'?'支援終了・':'')+actions[type]};if(closedSupport)ev.closedSupport=closedSupport;
+ const r={...current,status:type==='finish'?'temp_sim':'recording',events:[...current.events,ev]};await put(r);await refresh();$('msg').textContent=type==='finish'?'仮登録（模擬）しました。':'端末内に保存しました。';if(type==='finish')await offNotice(r)
+})}
+const areaField={id:'area',label:'大まかなエリア（任意）',placeholder:'例：○○駅、商業施設名'};
+const methodField={id:'method',label:'移動手段',options:['徒歩','車両','電車','バス','タクシー','その他']};
+function subAction(type){return run(async()=>{
+ const m=main(current);if(m?.type!=='support')return;const at=Date.now();validTime(at);let fields=[];
+ if(type==='leg'||type==='return'&&m.mode==='DETAIL')fields=[methodField];
+ if(type==='stay')fields=[{id:'place',label:'到着場所',required:true},areaField];
+ if(type==='area')fields=[{...areaField,label:'大まかなエリア',required:true,value:areaOf(current)}];
+ if(type==='outing')fields=[];
+ if(type==='board')fields=[{id:'place',label:'乗車場所',required:true},{id:'vehicle',label:'車両（仮）',options:['社用車1','社用車2','自家用車','その他']},{id:'meter',label:'メーター（km・任意）',type:'number'},areaField];
+ if(type==='alight')fields=[{id:'place',label:'降車場所',required:true},{id:'meter',label:'メーター（km・任意）',type:'number'},areaField];
+ let q=fields.length?await form(names[type],'',fields):{};if(!q)return;
+ if(type==='home')q.place='利用者宅';
+ if(q.area)q.area=q.area.replace(/(付近|周辺)$/,'').trim();
+ if(type==='area'&&!q.area)return;
+ const prev=areaOf(current);const sync=['outing','return','home','board','alight'].includes(type)?names[type]:q.area&&q.area!==prev?q.area+'付近':null;
+ const ev={kind:'sub',type,at,...q};if(sync)ev.sync=sync;
+ await put({...current,events:[...current.events,ev]});
+ $('msg').textContent=sync?'端末内保存・SS更新（模擬）':'端末内に保存しました。';
+})}
+function undo(){return run(async()=>{if(!current||!confirm('最後の記録を取り消しますか？ 誤操作の訂正専用です。'))return;if(current.events.length===1)await batch(s=>s.delete(current.id));else{const events=current.events.slice(0,-1);await put({...current,events,status:events.at(-1).type==='finish'?'temp_sim':'recording'})}})}
+function reset(){return run(async()=>{if(current&&confirm('表示中のテスト記録を削除しますか？'))await batch(s=>s.delete(current.id))})}
+function clock(){$('clock').textContent=new Date().toLocaleString('ja-JP')}clock();setInterval(clock,1000);
+(async()=>{try{db=await openDB();await refresh();const reload=()=>{if(!busy)refresh().catch(e=>$('msg').textContent=e.message)};window.addEventListener('pageshow',reload);document.addEventListener('visibilitychange',()=>{if(!document.hidden)reload()})}catch(e){$('state').textContent='保存機能を利用できません';$('msg').textContent=e.message;disable()}})();
+</script></body></html>
