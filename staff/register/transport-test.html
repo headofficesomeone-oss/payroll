@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>通信確認 | 訪問ケアぷーどる</title>
+<link rel="stylesheet" href="register.css?v=301">
+<script defer src="register-config.js?v=301"></script>
+<script defer src="transport-test.js?v=3021"></script>
+</head>
+<body>
+<header><div class="wrap">合同会社さむわん<br><strong>訪問ケアぷーどる</strong></div></header>
+<main class="wrap">
+<h1>通信確認</h1>
+<section>
+<p>GASの画面に移動せずに、通信結果を取得できるか確認します。</p>
+<p class="notice">試験専用です。LINE認証・職員登録は行いません。キーの入力は不要です。</p>
+<button id="run" type="button" disabled>通信テストを開始</button>
+<h2>試験結果</h2>
+<p id="status" role="status" aria-live="polite">設定を確認しています。</p>
+<div id="details" hidden>
+<p>HTTP応答：<strong id="http">—</strong></p>
+<p>データ照合：<strong id="match">—</strong></p>
+<p>サーバーバージョン：<strong id="version">—</strong></p>
+<p>応答時間：<strong id="elapsed">—</strong></p>
+</div>
+<a class="back" href="./?v=301">従業員登録入口へ戻る</a>
+<noscript>JavaScriptを有効にしてください。</noscript>
+</section>
+<p class="small">通信試験 C3a Ver1.0.2a</p>
+</main>
+</body>
+</html>
