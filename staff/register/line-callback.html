@@ -6,9 +6,10 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; base-uri 'none'; connect-src https://script.google.com https://script.googleusercontent.com; form-action 'none'; object-src 'none'">
 <title>従業員登録試験 | 訪問ケアぷーどる</title>
 <link rel="stylesheet" href="register.css?v=301"><link rel="stylesheet" href="c3b100.css">
-<script defer src="register-config.js?v=3030"></script>
+<script defer src="register-config.js?v=3040"></script>
 <script defer src="register-common-c3b100.js"></script>
-<script defer src="line-callback-c3b100.js"></script>
+<script defer src="google-common-c3c100.js"></script>
+<script defer src="line-callback-c3c100.js"></script>
 </head>
 <body>
 <header><div class="wrap">合同会社さむわん<br><strong>訪問ケアぷーどる</strong></div></header>
@@ -29,8 +30,15 @@
 <p>LINEユーザーID：<strong id="userId"></strong></p>
 <p>公式LINE：<strong id="friend"></strong></p>
 </div>
+<form id="googleStartForm" method="post" autocomplete="off" hidden>
+<h2>登録申請済みの方</h2>
+<p>以前のLINE認証・職員情報確認による未承認申請を引き継ぎます。招待キーの再発行は不要です。</p>
+<label class="consent"><input id="googleConsent" type="checkbox" required><span>Googleのアカウント識別情報と確認済みメールアドレスを、テスト職員との照合・将来の書類共有準備の試験に利用し、専用テストDBへ仮保存することに同意します。</span></label>
+<button id="googleStart" type="submit" disabled>Google認証に進む</button>
+<p class="small">ChromeまたはSafariで、同じタブのまま操作してください。Googleアカウントがない場合はここで止め、会社へ相談してください。</p>
+</form>
 <form id="staffForm" method="post" autocomplete="off" hidden>
-<h2>職員情報の確認</h2>
+<h2>まだ登録申請していない方（C3b）</h2>
 <label for="staffId">テスト職員番号</label>
 <input id="staffId" type="text" placeholder="例：TEST002" required maxlength="10" autocapitalize="characters" autocomplete="off" spellcheck="false">
 <label for="name">テスト職員氏名</label>
@@ -44,11 +52,11 @@
 <div id="done" hidden>
 <h2>試験申請を受け付けました</h2>
 <p>LINE認証と職員情報の照合が完了しました。申請は未承認です。</p>
-<p>Google認証・会社による承認・端末登録は次工程です。業務システムは利用できません。</p>
+<p>登録入口に戻り、同じLINEで再認証して「登録申請済みの方」からGoogle認証へ進んでください。会社承認・端末登録は未実施です。</p>
 </div>
-<a class="back" href="./?v=3030" rel="noreferrer">登録入口へ戻る</a>
-<a id="manualRetry" class="back" hidden href="./?v=3030&amp;manual=1" rel="noreferrer">自動ログインを使わずに再試行</a>
+<a class="back" href="./?v=3040" rel="noreferrer">登録入口へ戻る</a>
+<a id="manualRetry" class="back" hidden href="./?v=3040&amp;manual=1" rel="noreferrer">自動ログインを使わずに再試行</a>
 <noscript>JavaScriptを有効にしてください。</noscript>
-</section><p class="small">C3b Ver1.0.0（復帰・職員情報確認）</p>
+</section><p class="small">C3c Ver1.0.0（LINE・Google認証試験）</p>
 </main>
 </body></html>
