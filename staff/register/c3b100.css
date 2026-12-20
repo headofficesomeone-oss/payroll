@@ -1,0 +1,11 @@
+[hidden]{display:none!important}
+#result:not([hidden]){border-top:1px solid #dce7e6;margin-top:16px;padding-top:8px}
+#result p{margin:5px 0}
+#staffForm:not([hidden]){border-top:1px solid #dce7e6;margin-top:16px}
+button.secondary{background:#e7efee;color:#17665e;margin-top:9px;font-weight:600}
+button.secondary:disabled{color:#687c7a}
+.consent{display:flex;align-items:flex-start;gap:10px;font-size:14px}
+.consent input{width:20px;height:20px;flex:none;margin:3px 0 0}
+#done{background:#edf7ef;border:1px solid #c6dfcb;border-radius:8px;padding:12px;margin-top:16px}
+#done h2{margin:0 0 8px}
+#done p{margin:8px 0}
