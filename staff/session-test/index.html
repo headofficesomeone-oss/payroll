@@ -1,1 +1,17 @@
-
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>自動認証試験 | 訪問ケアぷーどる</title>
+<link rel="stylesheet" href="session-c5a.css?v=100"><script defer src="../register/register-config.js"></script><script defer src="session-c5a.js?v=100"></script></head>
+<body><header><div class="wrap">合同会社さむわん<br><strong>訪問ケアぷーどる</strong></div></header>
+<main class="wrap"><h1>自動認証試験</h1><p class="notice">開発試験専用。登録済みC4bの端末鍵で認証します。業務システムは利用できません。</p>
+<section><h2>端末と認証状況</h2><p id="status" role="status" aria-live="polite">画面準備完了。端末鍵を確認しています…</p>
+<dl><dt>端末鍵識別情報</dt><dd id="fingerprint">—</dd><dt>端末内読込・確認時間</dt><dd id="local">—</dd><dt>試験職員ID</dt><dd id="staff">—</dd><dt>端末名・区分</dt><dd id="device">—</dd><dt>セッション有効期限</dt><dd id="until">—</dd><dt>認証・確認通信時間</dt><dd id="elapsed">—</dd></dl>
+<button id="login" disabled>自動認証を実行する</button><button id="check" class="secondary" disabled>登録状態・セッションを確認</button><button id="logout" class="secondary" disabled>試験セッションを終了</button>
+<p class="hint">画面を開くと自動で認証します。有効期限は発行後5分（試験設定）。キーの再入力は不要です。セッションは画面のメモリーにのみ保持し、再表示時は新しく認証します。</p></section>
+<section><h2>使い回し拒否の確認</h2>
+<button id="replay" class="secondary" disabled>同じ署名を再送する試験</button><p id="replayResult" role="status">未試験</p>
+<button id="foreign" class="secondary" disabled>別の端末鍵でセッションを使用する試験</button><p id="foreignResult" role="status">未試験</p>
+<p class="hint">別鍵は試験用にメモリー内のみで作成します。C4bの登録鍵は変更しません。</p></section>
+<p><a href="../device-register/">端末登録試験へ戻る</a></p>
+<footer>自動認証試験 C5a Ver1.0.0</footer></main></body></html>
