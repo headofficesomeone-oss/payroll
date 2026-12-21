@@ -12,6 +12,60 @@
   const signed=(key,s)=>crypto.subtle.sign('RSASSA-PKCS1-v1_5',key,bytes(s));
   const message=(purpose,tx,challenge,f)=>'C4B_DEVICE_V1|'+purpose+'|'+tx+'|'+challenge+'|'+f;
   let current=null,busy=false,canReplace=false;
+  // Trial-only, explicitly opted in. Never use for production credentials.
+  // Same-tab sessionStorage only; expiry is fixed, not extended by editing or reload.
+  const DRAFT='samuwan_c4b_trial_draft_v101', TTL=30*60*1000;
+  const fields={testKey:128,invite:69,name:50};
+  let draftUntil=0,draftTimer=null;
+  const draftNote=t=>{$('draftStatus').textContent=t};
+  function dropStored(){try{window.sessionStorage.removeItem(DRAFT);return true}catch(_){return false}}
+  function forgetDraft(clearInputs=true,note='入力内容を消去しました。'){
+    clearTimeout(draftTimer);draftTimer=null;draftUntil=0;
+    $('keepDraft').checked=false;
+    if(clearInputs)Object.keys(fields).forEach(id=>{$(id).value=''});
+    draftNote(dropStored()?note:'一時保存の消去を確認できません。タブを閉じてください。');
+  }
+  function validDraft(d,now){
+    return d&&d.v===1&&Number.isSafeInteger(d.until)&&d.until>now&&d.until<=now+TTL&&
+      d.fields&&Object.keys(fields).every(id=>typeof d.fields[id]==='string'&&d.fields[id].length<=fields[id]);
+  }
+  function scheduleDraft(){
+    clearTimeout(draftTimer);draftTimer=setTimeout(expireDraft,Math.max(0,draftUntil-Date.now()));
+  }
+  function expireDraft(){
+    if(draftUntil&&Date.now()>=draftUntil){forgetDraft(true,'30分の保持期限が終了したため消去しました。');return true}
+    return false;
+  }
+  function saveDraft(){
+    if(!$('keepDraft').checked)return;
+    if(expireDraft())return;
+    if(!draftUntil)draftUntil=Date.now()+TTL;
+    try{
+      const values=Object.fromEntries(Object.keys(fields).map(id=>[id,$(id).value.slice(0,fields[id])]));
+      window.sessionStorage.setItem(DRAFT,JSON.stringify({v:1,until:draftUntil,fields:values}));
+      scheduleDraft();
+      draftNote('このタブで一時保持中（開始から最大30分）。');
+    }catch(_){forgetDraft(false,'一時保持できません。この画面を開いたまま入力してください。')}
+  }
+  function restoreDraft(){
+    try{
+      const raw=window.sessionStorage.getItem(DRAFT);
+      if(!raw)return;
+      const d=JSON.parse(raw);
+      if(!validDraft(d,Date.now())){forgetDraft(true,'保持期限切れ、または保存内容が無効のため消去しました。');return}
+      draftUntil=d.until;$('keepDraft').checked=true;
+      Object.keys(fields).forEach(id=>{$(id).value=d.fields[id]});
+      scheduleDraft();draftNote('前回の入力を復元しました（開始から最大30分）。');
+    }catch(_){forgetDraft(false,'一時保持を利用できません。')}
+  }
+  $('keepDraft').onchange=()=>{$('keepDraft').checked?saveDraft():forgetDraft(false,'一時保持を停止しました。')};
+  for(const id of Object.keys(fields)){$(id).addEventListener('input',saveDraft);$(id).addEventListener('change',saveDraft)}
+  $('clearDraft').onclick=()=>forgetDraft();
+  $('backToRegister').addEventListener('click',()=>forgetDraft());
+  window.addEventListener('pageshow',expireDraft);
+  window.addEventListener('focus',expireDraft);
+  document.addEventListener('visibilitychange',expireDraft);
+  restoreDraft();
   function status(text,bad=false){$('status').textContent=text;$('status').className=bad?'bad':'';}
   function item(id,text,ok){$(id).textContent=text;$(id).className=ok===undefined?'':ok?'ok':'bad';}
   const cfg=()=>{const c=window.REGISTER_PUBLIC_CONFIG||{};return /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(c.gasUrl||'')?c.gasUrl:null};
@@ -21,7 +75,7 @@
     $('testKey').disabled=busy;
     $('register').disabled=busy||!current||!cfg();
     $('check').disabled=busy||!current||!cfg();
-    $('invite').disabled=busy;$('name').disabled=busy;$('replace').disabled=busy||!current||!canReplace;
+    $('invite').disabled=busy;$('name').disabled=busy;$('keepDraft').disabled=busy;$('clearDraft').disabled=busy;$('replace').disabled=busy||!current||!canReplace;
   }
   function openDb(){return new Promise((res,rej)=>{
     const r=indexedDB.open(DB,1);
@@ -122,7 +176,7 @@
     }catch(_){localFail()}
   });
   $('reload').onclick=()=>withBusy(async()=>{try{await showLocal()}catch(_){localFail()}});
-  function takeKey(){const key=$('testKey').value.trim();$('testKey').value='';if(!/^[A-Za-z0-9_-]{32,128}$/.test(key))throw Error('試験担当者専用キーを入力してください。');return key}
+  function takeKey(){if(expireDraft())throw Error('保持期限が終了しました。キーを入力し直してください。');const key=$('testKey').value.trim();if(!/^[A-Za-z0-9_-]{32,128}$/.test(key))throw Error('試験担当者専用キーを入力してください。');return key}
   function showState(code){
     const labels={PENDING:'承認待ち（試験申請を受け付けました）',APPROVED:'承認済み（試験専用・業務利用不可）',REVOKED:'解除済み（再登録には管理者への連絡が必要）',NOT_REGISTERED:'このブラウザーは未登録です。'};
     if(!Object.prototype.hasOwnProperty.call(labels,code))throw Error(messages[code]||'処理結果：'+code);
@@ -130,15 +184,16 @@
   }
   $('register').onclick=()=>withBusy(async()=>{
     canReplace=false;const key=takeKey(),invite=$('invite').value.trim(),name=$('name').value.trim();
-    $('invite').value='';
     if(!/^C4BT-[a-f0-9]{64}$/.test(invite)||!name||name.length>50||/^[=+@-]/.test(name)||/[\x00-\x1f\x7f]/.test(name))throw Error('端末登録キーと端末名を確認してください。');
+    // Consume draft only after local input validation; never restore sent credentials.
+    forgetDraft(true,'通信開始のため一時保持を消去しました。');
     item('result','処理中…');status('端末登録の確認中…');
     try{const r=await start(key,'register',{invite,name});showState((await finish(key,'register',r)).code)}
     catch(e){item('result','結果未確認',false);throw e}
   });
   $('check').onclick=()=>withBusy(async()=>{
-    canReplace=false;const key=takeKey();item('result','確認中…');status('端末鍵で登録状況を確認中…');
-    try{const r=await start(key,'status',{});showState((await finish(key,'status',r)).code)}
+    canReplace=false;const key=takeKey();$('testKey').value='';saveDraft();item('result','確認中…');status('端末鍵で登録状況を確認中…');
+    try{const r=await start(key,'status',{});const code=(await finish(key,'status',r)).code;showState(code);if(code!=='NOT_REGISTERED')forgetDraft(true,'確認済みのため一時保持を消去しました。')}
     catch(e){item('result','結果未確認',false);throw e}
   });
   $('replace').onclick=()=>withBusy(async()=>{
