@@ -13,17 +13,18 @@
   const message=(purpose,tx,challenge,f)=>'C4B_DEVICE_V1|'+purpose+'|'+tx+'|'+challenge+'|'+f;
   let current=null,busy=false,canReplace=false;
   // Trial-only, explicitly opted in. Never use for production credentials.
-  // Same-tab sessionStorage only; expiry is fixed, not extended by editing or reload.
-  const DRAFT='samuwan_c4b_trial_draft_v101', TTL=30*60*1000;
+  // Explicit trial opt-in: browser-local draft only. Never store production secrets.
+  // Expiry is fixed, not extended by editing or reload.
+  const DRAFT='samuwan_c4b_trial_draft_v102', TTL=30*60*1000;
   const fields={testKey:128,invite:69,name:50};
   let draftUntil=0,draftTimer=null;
   const draftNote=t=>{$('draftStatus').textContent=t};
-  function dropStored(){try{window.sessionStorage.removeItem(DRAFT);return true}catch(_){return false}}
+  function dropStored(){try{window.localStorage.removeItem(DRAFT);return true}catch(_){return false}}
   function forgetDraft(clearInputs=true,note='入力内容を消去しました。'){
     clearTimeout(draftTimer);draftTimer=null;draftUntil=0;
     $('keepDraft').checked=false;
     if(clearInputs)Object.keys(fields).forEach(id=>{$(id).value=''});
-    draftNote(dropStored()?note:'一時保存の消去を確認できません。タブを閉じてください。');
+    draftNote(dropStored()?note:'一時保存の消去を確認できません。ブラウザーのサイトデータを消去してください。');
   }
   function validDraft(d,now){
     return d&&d.v===1&&Number.isSafeInteger(d.until)&&d.until>now&&d.until<=now+TTL&&
@@ -42,14 +43,14 @@
     if(!draftUntil)draftUntil=Date.now()+TTL;
     try{
       const values=Object.fromEntries(Object.keys(fields).map(id=>[id,$(id).value.slice(0,fields[id])]));
-      window.sessionStorage.setItem(DRAFT,JSON.stringify({v:1,until:draftUntil,fields:values}));
+      window.localStorage.setItem(DRAFT,JSON.stringify({v:1,until:draftUntil,fields:values}));
       scheduleDraft();
-      draftNote('このタブで一時保持中（開始から最大30分）。');
+      draftNote('このブラウザーで一時保持中（開始から最大30分）。');
     }catch(_){forgetDraft(false,'一時保持できません。この画面を開いたまま入力してください。')}
   }
   function restoreDraft(){
     try{
-      const raw=window.sessionStorage.getItem(DRAFT);
+      const raw=window.localStorage.getItem(DRAFT);
       if(!raw)return;
       const d=JSON.parse(raw);
       if(!validDraft(d,Date.now())){forgetDraft(true,'保持期限切れ、または保存内容が無効のため消去しました。');return}
@@ -61,11 +62,25 @@
   $('keepDraft').onchange=()=>{$('keepDraft').checked?saveDraft():forgetDraft(false,'一時保持を停止しました。')};
   for(const id of Object.keys(fields)){$(id).addEventListener('input',saveDraft);$(id).addEventListener('change',saveDraft)}
   $('clearDraft').onclick=()=>forgetDraft();
-  $('backToRegister').addEventListener('click',()=>forgetDraft());
+  // Return links may be used during the trial; retain explicitly opted-in draft.
+  // Do not transfer previous tab-only consent to browser-wide storage.
+  try{window.sessionStorage.removeItem('samuwan_c4b_trial_draft_v101')}catch(_){}
+  window.addEventListener('storage',e=>{if(e.key===DRAFT||e.key===null){
+    if(e.newValue===null){clearTimeout(draftTimer);draftTimer=null;draftUntil=0;$('keepDraft').checked=false;Object.keys(fields).forEach(id=>{$(id).value=''});draftNote('別の画面で一時保持が消去されました。')}
+    else restoreDraft();
+  }});
   window.addEventListener('pageshow',expireDraft);
   window.addEventListener('focus',expireDraft);
   document.addEventListener('visibilitychange',expireDraft);
   restoreDraft();
+  function clearSentInvite(){
+    $('invite').value='';
+    if($('keepDraft').checked)saveDraft();
+    else { $('testKey').value=''; $('name').value=''; }
+  }
+  function rejectTesterKey(e){
+    if(e.message===messages.KEY_INVALID){$('testKey').value='';saveDraft()}
+  }
   function status(text,bad=false){$('status').textContent=text;$('status').className=bad?'bad':'';}
   function item(id,text,ok){$(id).textContent=text;$(id).className=ok===undefined?'':ok?'ok':'bad';}
   const cfg=()=>{const c=window.REGISTER_PUBLIC_CONFIG||{};return /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(c.gasUrl||'')?c.gasUrl:null};
@@ -185,16 +200,16 @@
   $('register').onclick=()=>withBusy(async()=>{
     canReplace=false;const key=takeKey(),invite=$('invite').value.trim(),name=$('name').value.trim();
     if(!/^C4BT-[a-f0-9]{64}$/.test(invite)||!name||name.length>50||/^[=+@-]/.test(name)||/[\x00-\x1f\x7f]/.test(name))throw Error('端末登録キーと端末名を確認してください。');
-    // Consume draft only after local input validation; never restore sent credentials.
-    forgetDraft(true,'通信開始のため一時保持を消去しました。');
+    // The invitation is single-use: never retain it once transmission begins.
+    clearSentInvite();
     item('result','処理中…');status('端末登録の確認中…');
     try{const r=await start(key,'register',{invite,name});showState((await finish(key,'register',r)).code)}
-    catch(e){item('result','結果未確認',false);throw e}
+    catch(e){rejectTesterKey(e);item('result','結果未確認',false);throw e}
   });
   $('check').onclick=()=>withBusy(async()=>{
-    canReplace=false;const key=takeKey();$('testKey').value='';saveDraft();item('result','確認中…');status('端末鍵で登録状況を確認中…');
-    try{const r=await start(key,'status',{});const code=(await finish(key,'status',r)).code;showState(code);if(code!=='NOT_REGISTERED')forgetDraft(true,'確認済みのため一時保持を消去しました。')}
-    catch(e){item('result','結果未確認',false);throw e}
+    canReplace=false;const key=takeKey();if(!$('keepDraft').checked)$('testKey').value='';item('result','確認中…');status('端末鍵で登録状況を確認中…');
+    try{const r=await start(key,'status',{});const code=(await finish(key,'status',r)).code;showState(code);if(code!=='NOT_REGISTERED')clearSentInvite()}
+    catch(e){rejectTesterKey(e);item('result','結果未確認',false);throw e}
   });
   $('replace').onclick=()=>withBusy(async()=>{
     if(!canReplace||!current||!confirm('解除済みのC4b試験鍵だけを削除しますか？ 新しい登録キーが必要です。'))return;

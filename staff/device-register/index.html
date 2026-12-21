@@ -3,7 +3,7 @@
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>端末登録試験 | 訪問ケアぷーどる</title>
-<link rel="stylesheet" href="device-c4b.css?v=101"><script defer src="../register/register-config.js"></script><script defer src="device-c4b.js?v=101"></script></head>
+<link rel="stylesheet" href="device-c4b.css?v=102"><script defer src="../register/register-config.js"></script><script defer src="device-c4b.js?v=102"></script></head>
 <body><header><div class="wrap">合同会社さむわん<br><strong>訪問ケアぷーどる</strong></div></header>
 <main class="wrap"><h1>端末登録試験</h1><p class="notice">開発試験専用です。端末の試験登録のみ行います。業務利用は開始されません。</p>
 <section><h2>端末内の鍵</h2><p id="localStatus" role="status">端末内の鍵を確認しています…</p>
@@ -11,8 +11,8 @@
 <button id="prepare" disabled>端末登録用の鍵を作成</button><button class="secondary" id="reload" disabled>保存状態を再確認</button>
 <p class="hint">同じブラウザーを閉じて開き直しても、識別情報が同じであることを確認します。</p></section>
 <section><h2>端末登録・状態確認</h2>
-<div class="draft"><label class="draft-toggle"><input type="checkbox" id="keepDraft">入力途中の内容を一時保持する（試験専用）</label>
-<p class="hint">自分の端末でのみ使用してください。同じタブ内で最大30分保持します（暗号化保存ではありません）。登録通信開始時に消去します。</p>
+<div class="draft"><label class="draft-toggle"><input type="checkbox" id="keepDraft">入力内容をブラウザーに一時保持する（試験専用）</label>
+<p class="hint">自分の端末でのみ使用してください。同じブラウザーで最大30分保持します（暗号化されず、別タブでも復元されます）。共有端末では使用しないでください。端末登録キーは登録通信開始時に消去します。試験終了時は下の消去ボタンを押してください。</p>
 <p id="draftStatus" class="hint" role="status">一時保持はオフです。</p>
 <button id="clearDraft" class="secondary">入力内容・一時保持を消去</button></div>
 <label for="testKey">試験担当者専用キー</label><input id="testKey" type="password" minlength="32" maxlength="128" autocomplete="off" spellcheck="false" placeholder="以前と同じ試験担当者専用キー">
@@ -24,4 +24,4 @@
 <dl><dt>登録状態</dt><dd id="result">未確認</dd></dl>
 <p class="hint">申請後は会社の承認が必要です。状態確認には端末登録キーは不要です。秘密鍵は送信しません。</p></section>
 <p class="hint"><a id="backToRegister" href="../register/">従業員登録入口へ戻る</a></p>
-<footer>端末登録試験 C4b Ver1.0.1</footer></main></body></html>
+<footer>端末登録試験 C4b Ver1.0.2</footer></main></body></html>
