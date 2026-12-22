@@ -5,8 +5,8 @@
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>記録・アップロード試験 | 訪問ケアぷーどる</title>
-<link rel="stylesheet" href="offline.css?v=102">
-<script defer src="../register/register-config.js"></script><script defer src="offline.js?v=102"></script>
+<link rel="stylesheet" href="offline.css?v=103">
+<script defer src="../register/register-config.js"></script><script defer src="offline.js?v=103"></script>
 </head>
 <body>
 <header><div>合同会社さむわん<br><strong>訪問ケアぷーどる</strong></div></header>
@@ -26,6 +26,9 @@
 <button id="syncList" disabled>サーバーの記録を照合</button>
 <p id="listStatus" role="status" aria-live="polite"></p><div id="serverRecords"></div>
 <button id="merge" class="secondary" disabled>選択した記録を本保存（主端末）</button>
-<p class="muted">同種類・別端末・2分以内の記録は重複疑いとして確認が必要です。自動削除はしません。追加端末のローカル記録は、その端末で本保存済みの応答を確認するまで残ります。</p></section><section><h2>端末内の試験記録</h2><p id="count"></p><div id="records"></div><p id="reviewStatus" role="status" aria-live="polite"></p><p class="muted">仮保存後は端末内に保持します。本保存の成功応答を確認できた記録だけを端末から削除します。未認証記録も認証後に内容確認して送信できます。</p></section>
-<footer>C7c Ver1.0.0</footer>
+<h3>重複疑いの確認・訂正</h3>
+<p class="muted">主端末で比較し、同一行動の場合は残す記録を選択してください。異なる行動なら両方を残せます。訂正には編集権限が必要で、元の履歴は削除しません。</p>
+<div id="pairRecords"></div>
+<p class="muted">確定済みの記録は除外できません。同一時刻の記録は両方を有効にできません。追加端末のローカル記録は、その端末で本保存または重複除外の応答を確認するまで残ります。</p></section><section><h2>端末内の試験記録</h2><p id="count"></p><div id="records"></div><p id="reviewStatus" role="status" aria-live="polite"></p><p class="muted">仮保存後は端末内に保持します。本保存・重複除外の成功応答を確認できた記録だけを端末から削除します。未認証記録も認証後に内容確認して送信できます。</p></section>
+<footer>C7d Ver1.0.0</footer>
 </main></body></html>

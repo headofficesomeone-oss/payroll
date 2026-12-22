@@ -22,7 +22,7 @@
  }
  function setKinds(){const app=$('app').value;$('kind').replaceChildren();for(const [k,v] of Object.entries(kinds[app])){const o=document.createElement('option');o.value=k;o.textContent=v;$('kind').append(o)}showGrant()}
  function lock(b){busy=b;for(const id of ['issue','app','kind','save','provisional','final','mergeApp','mergeDate','syncList'])$(id).disabled=b||!db;for(const x of $('records').querySelectorAll('button'))x.disabled=b||x.dataset.noDelete==='true';mergeButton()}
- function render(){const host=$('records');host.replaceChildren();$('count').textContent=records.length+'件（端末内）';for(const r of records){const box=document.createElement('div');box.className='entry';const name=document.createElement('strong');name.textContent=kinds[r.app]?.[r.kind]||'不明な試験コード';const at=document.createElement('p');at.textContent=time(r.at)+' ／ '+(r.source==='PREVIOUS_CHECK'?'前回確認あり・未照合':'未認証／未照合');const status=document.createElement('p');status.textContent=r.uploadState==='FINAL'?'本保存済み・端末保持（本アップロードで再確認）':r.uploadState==='PROVISIONAL'?'仮保存済み・端末保持':r.attempted?'送信結果未確認（再送可能）':'未送信';const del=document.createElement('button');del.className='secondary';del.textContent='試験記録の削除';del.dataset.noDelete=String(!!r.attempted||!!r.uploadState);del.onclick=()=>remove(r);box.append(name,at,status,del);host.append(box)}lock(busy)}
+ function render(){const host=$('records');host.replaceChildren();$('count').textContent=records.length+'件（端末内）';for(const r of records){const box=document.createElement('div');box.className='entry';const name=document.createElement('strong');name.textContent=kinds[r.app]?.[r.kind]||'不明な試験コード';const at=document.createElement('p');at.textContent=time(r.at)+' ／ '+(r.source==='PREVIOUS_CHECK'?'前回確認あり・未照合':'未認証／未照合');const status=document.createElement('p');status.textContent=r.uploadState==='VOID'?'重複除外済み・端末保持（本アップロードで再確認）':r.uploadState==='FINAL'?'本保存済み・端末保持（本アップロードで再確認）':r.uploadState==='PROVISIONAL'?'仮保存済み・端末保持':r.attempted?'送信結果未確認（再送可能）':'未送信';const del=document.createElement('button');del.className='secondary';del.textContent='試験記録の削除';del.dataset.noDelete=String(!!r.attempted||!!r.uploadState);del.onclick=()=>remove(r);box.append(name,at,status,del);host.append(box)}lock(busy)}
  async function reload(){const all=await getAll();records=all.filter(x=>x.type==='draft').sort((a,b)=>b.at-a.at);grants={};for(const x of all)if(x.type==='grant'&&validGrant(x,x.app))grants[x.app]=x;render();showGrant()}
  async function request(op,data){if(!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(gas||''))throw Error('GAS接続設定を確認してください。');const rid=random(),ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),30000);try{const r=await fetch(gas,{method:'POST',body:new URLSearchParams({mode:'c6a_'+op+'_json',requestId:rid,...data}),mode:'cors',credentials:'omit',redirect:'follow',referrerPolicy:'no-referrer',signal:ctl.signal});if(!r.ok||!/^application\/json(?:\s*;|$)/i.test(r.headers.get('content-type')||''))throw Error('応答不正');const x=await r.json();if(x.requestId!==rid||x.operation!==op||x.version!=='1.0.0')throw Error('応答不正');return x}finally{clearTimeout(timer)}}
  async function signed(app,q,expected){
@@ -33,7 +33,7 @@
   const p=await request('start',{modulus:key.n,ref:v.ref,app,action,target,offline});if(p.code!=='CHALLENGE'||!valid(p.tx)||!valid(p.challenge)||p.fingerprint!==fp)throw Error('照合開始失敗：'+p.code);
   const m=['C7A_OFFLINE_V1',p.tx,p.challenge,fp,v.ref,app,action,target,await digest(offline)].join('|');
   const r=await request('verify',{tx:p.tx,signature:b64(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',key.privateKey,bytes('C7A_SIGN_V1|'+await digest(m))))});
-  if(!['OFFLINE_GRANT_OK','OFFLINE_REVIEW_OK','OFFLINE_REVIEW_REQUIRED','SYNC_OK','SYNC_LIST_OK','MERGE_OK'].includes(r.code))throw Error(r.code==='SESSION_DENIED'?'自動認証をやり直してください。':r.code==='OFFLINE_DENIED'?'現在の認証・業務権限では照合できません。':r.code==='SYNC_CONFLICT'?'重複または内容不一致です。記録を残して管理者に確認してください。':r.code==='SYNC_REVIEW'?'別端末との重複疑いがあります。記録を保持し、管理者に確認してください。':r.code==='SYNC_STALE'?'記録が変わりました。再照合してください。':r.code==='SYNC_DENIED'?'閲覧権限または主端末の登録を確認してください。':r.code==='SYNC_STATE'?'記録時刻・日付・送信期間を確認してください。':'照合できません：'+r.code);
+  if(!['OFFLINE_GRANT_OK','OFFLINE_REVIEW_OK','OFFLINE_REVIEW_REQUIRED','SYNC_OK','SYNC_LIST_OK','MERGE_OK','RESOLVE_OK'].includes(r.code))throw Error(r.code==='SESSION_DENIED'?'自動認証をやり直してください。':r.code==='OFFLINE_DENIED'?'現在の認証・業務権限では照合できません。':r.code==='SYNC_CONFLICT'?'重複または内容不一致です。記録を残して管理者に確認してください。':r.code==='SYNC_REVIEW'?'別端末との重複疑いがあります。未送信なら仮アップロードし、主端末で照合してください。':r.code==='SYNC_STALE'?'記録が変わりました。再照合してください。':r.code==='SYNC_DENIED'?'閲覧権限または主端末の登録を確認してください。':r.code==='SYNC_STATE'?'記録時刻・日付・送信期間を確認してください。':'照合できません：'+r.code);
   if(r.staffId!==target||r.app!==app||r.action!==action)throw Error('応答不一致');return {r,v,fp};
  }
  async function issue(){if(busy||!db)return;lock(true);message('message','通信確認中…');const app=$('app').value;try{const {r,v,fp}=await signed(app,{op:'ISSUE'});const g={id:'grant-'+app,type:'grant',app,staffId:v.staffId,fp,issued:r.issued,expires:r.expires,grant:r.grant};if(r.code!=='OFFLINE_GRANT_OK'||!validGrant(g,app))throw Error('確認情報不正');await put(g);await reload();message('message','確認情報を端末に保存しました。')}catch(e){message('message',e.message,true)}finally{lock(false)}}
@@ -57,7 +57,7 @@
  function applyAck(batch,v,phase,results){return new Promise((resolve,reject)=>{
   const t=db.transaction('items','readwrite'),store=t.objectStore('items');let count=0;
   for(const r of batch){const req=store.get(r.id);req.onsuccess=()=>{const x=req.result;if(!same(x,r)||x.owner!==v.staffId||x.fp!==v.fp){t.abort();return}const ack=results.get(r.id);
-   if(phase==='FINAL'&&ack.state==='FINAL'){store.delete(r.id);count++}else store.put({...x,uploadState:ack.state==='FINAL'?'FINAL':'PROVISIONAL',attempted:true});
+   if(phase==='FINAL'&&['FINAL','VOID'].includes(ack.state)){store.delete(r.id);count++}else store.put({...x,uploadState:ack.state,attempted:true});
   }}
   t.oncomplete=()=>resolve(count);t.onabort=t.onerror=()=>reject(Error('サーバー保存後の端末更新結果が不明です。再送で確認してください。'));
  })}
@@ -81,26 +81,50 @@
     await claimBatch(batch,v);const app=batch[0].app,q={op:'SYNC',phase,confirmed:true,records:batch.map(r=>({id:r.id,kind:r.kind,at:r.at}))};
     message('syncStatus','送信中… '+saved+'件確認済み');
     const {r:x,v:actual}=await signed(app,q,v);if(actual.staffId!==v.staffId||actual.fp!==v.fp||x.code!=='SYNC_OK'||x.phase!==phase||x.batchDigest!==await digest(JSON.stringify(q))||!Array.isArray(x.records)||x.records.length!==batch.length)throw Error('応答不一致。記録は保持します。');
-    const results=new Map();for(const ack of x.records){if(!batch.some(z=>z.id===ack.id)||results.has(ack.id)||!valid(ack.digest)||!['PROVISIONAL','FINAL'].includes(ack.state)||phase==='FINAL'&&ack.state!=='FINAL')throw Error('保存結果不正。記録は保持します。');results.set(ack.id,ack)}
+    const results=new Map();for(const ack of x.records){if(!batch.some(z=>z.id===ack.id)||results.has(ack.id)||!valid(ack.digest)||!['PROVISIONAL','FINAL','VOID'].includes(ack.state)||phase==='FINAL'&&!['FINAL','VOID'].includes(ack.state))throw Error('保存結果不正。記録は保持します。');results.set(ack.id,ack)}
     removed+=await applyAck(batch,v,phase,results);saved+=batch.length;
    }
-   await reload();message('syncStatus',saved+'件の'+(phase==='FINAL'?'本保存を確認、端末から'+removed+'件削除しました。':'仮保存を確認しました。端末の記録は保持します。')+(mine.length>batchCount?' 残りは再度実行してください。':'')+(eligible.length>mine.length?' 認証の異なる記録は送信していません。':''));
+   await reload();message('syncStatus',saved+'件の'+(phase==='FINAL'?'本保存・重複除外を確認、端末から'+removed+'件削除しました。':'仮保存を確認しました。端末の記録は保持します。')+(mine.length>batchCount?' 残りは再度実行してください。':'')+(eligible.length>mine.length?' 認証の異なる記録は送信していません。':''));
   }catch(e){try{await reload()}catch(_){}message('syncStatus',saved+'件確認済み。'+e.message+' 未確認の記録は保持します。',true)}finally{lock(false)}
  }
  async function remove(r){if(busy||!db||r.attempted||r.uploadState||!confirm('この試験記録を端末から削除しますか？'))return;lock(true);try{await deleteRecord(r.id);await reload();message('reviewStatus','試験記録を削除しました。')}catch(e){message('reviewStatus',e.message,true)}finally{lock(false)}}
 
- function mergeButton(){const checked=$('serverRecords').querySelectorAll('input:checked');$('merge').disabled=busy||!db||!snapshot||!snapshot.primary||!checked.length||checked.length>10;for(const x of $('serverRecords').querySelectorAll('input'))x.disabled=busy;}
- function clearList(){snapshot=null;$('serverRecords').replaceChildren();$('listStatus').textContent='';mergeButton()}
+ function mergeButton(){const checked=$('serverRecords').querySelectorAll('input:checked');$('merge').disabled=busy||!db||!snapshot||!snapshot.primary||!checked.length||checked.length>10;for(const x of $('serverRecords').querySelectorAll('input'))x.disabled=busy;for(const x of $('pairRecords').querySelectorAll('button'))x.disabled=busy;}
+ function clearList(){snapshot=null;$('serverRecords').replaceChildren();$('pairRecords').replaceChildren();$('listStatus').textContent='';mergeButton()}
  function selectedDay(){const str=$('mergeDate').value;if(!/^\d{4}-\d{2}-\d{2}$/.test(str))throw Error('日付を指定してください。');const d=Date.parse(str+'T00:00:00+09:00');if(!Number.isFinite(d))throw Error('日付が不正です。');return day(d)}
  async function loadList(){
   if(busy||!db)return;clearList();lock(true);const app=$('mergeApp').value;
   try{const d=selectedDay();message('listStatus','照合中…');const {r,v}=await signed(app,{op:'LIST',day:d});
    if(document.hidden||!navigator.onLine)throw Error('画面を開いて再照合してください。');
-   if(r.code!=='SYNC_LIST_OK'||r.day!==d||typeof r.primary!=='boolean'||!valid(r.revision)||!Array.isArray(r.records)||r.records.length>900)throw Error('照合応答不正');
-   const seen=new Set();for(const x of r.records){if(!valid(x.id)||seen.has(x.id)||!valid(x.digest)||!kinds[app]?.[x.kind]||!Number.isSafeInteger(x.at)||day(x.at)!==d||!['PROVISIONAL','FINAL'].includes(x.state)||!['SELF','OTHER'].includes(x.source)||typeof x.review!=='boolean'||typeof x.canFinalize!=='boolean'||!r.primary&&(x.source!=='SELF'||x.canFinalize)||x.canFinalize&&(x.review||x.state!=='PROVISIONAL'))throw Error('照合応答不正');seen.add(x.id)}
+   if(r.code!=='SYNC_LIST_OK'||r.day!==d||typeof r.primary!=='boolean'||!valid(r.revision)||!Array.isArray(r.records)||r.records.length>900||!Array.isArray(r.pairs)||r.pairs.length>50||typeof r.morePairs!=='boolean'||!r.primary&&r.pairs.length)throw Error('照合応答不正');
+   const itemOk=x=>x&&valid(x.id)&&valid(x.digest)&&kinds[app]?.[x.kind]&&Number.isSafeInteger(x.at)&&['PROVISIONAL','FINAL','VOID'].includes(x.state)&&['SELF','OTHER'].includes(x.source)&&typeof x.review==='boolean'&&typeof x.canFinalize==='boolean'&&(!x.canFinalize||!x.review&&x.state==='PROVISIONAL');
+   const seen=new Set();for(const x of r.records){if(!itemOk(x)||seen.has(x.id)||day(x.at)!==d||!r.primary&&(x.source!=='SELF'||x.canFinalize))throw Error('照合応答不正');seen.add(x.id)}
+   for(const p of r.pairs){const l=p.left,rr=p.right;if(!itemOk(l)||!itemOk(rr)||l.id===rr.id||l.kind!==rr.kind||l.state==='VOID'||rr.state==='VOID'||!l.review||!rr.review||Math.abs(l.at-rr.at)>120000||![day(l.at),day(rr.at)].includes(d)||![p.canExcludeLeft,p.canExcludeRight,p.canDistinct].every(x=>typeof x==='boolean')||p.canExcludeLeft&&l.state!=='PROVISIONAL'||p.canExcludeRight&&rr.state!=='PROVISIONAL'||p.canDistinct&&(l.at===rr.at||l.state!=='PROVISIONAL'&&rr.state!=='PROVISIONAL'))throw Error('重複照合応答不正')}
    const current=cached();if(current.fp!==v.fp||current.staffId!==v.staffId)throw Error('認証情報が変わりました。');
-   snapshot={v,app,day:d,revision:r.revision,primary:r.primary,records:r.records};message('listStatus',(r.primary?'主端末：本人の全端末':'追加端末：この端末のみ')+' ／ '+r.records.length+'件');
-   for(const x of r.records){const box=document.createElement('div');box.className='entry';const label=document.createElement('label');if(x.canFinalize){const check=document.createElement('input');check.type='checkbox';check.value=x.id;check.onchange=mergeButton;label.append(check)}const title=document.createElement('strong');title.textContent=kinds[app][x.kind]+' ／ '+time(x.at);label.append(title);const info=document.createElement('p');info.textContent=(x.source==='SELF'?'この端末':'別端末')+' ／ '+(x.state==='FINAL'?'本保存':'仮保存')+(x.review?' ／ 重複疑い・要確認':'');if(x.review)info.className='bad';box.append(label,info);$('serverRecords').append(box)}
+   snapshot={v,app,day:d,revision:r.revision,primary:r.primary,records:r.records,pairs:r.pairs};message('listStatus',(r.primary?'主端末：本人の全端末':'追加端末：この端末のみ')+' ／ '+r.records.length+'件');
+   for(const x of r.records){const box=document.createElement('div');box.className='entry';const label=document.createElement('label');if(x.canFinalize){const check=document.createElement('input');check.type='checkbox';check.value=x.id;check.onchange=mergeButton;label.append(check)}const title=document.createElement('strong');title.textContent=kinds[app][x.kind]+' ／ '+time(x.at);label.append(title);const info=document.createElement('p');info.textContent=(x.source==='SELF'?'この端末':'別端末')+' ／ '+(x.state==='FINAL'?'本保存':x.state==='VOID'?'重複除外（履歴保持）':'仮保存')+(x.review?' ／ 重複疑い・要確認':'');if(x.review)info.className='bad';box.append(label,info);$('serverRecords').append(box)}
+   const host=$('pairRecords');
+   if(!r.pairs.length){const p=document.createElement('p');p.textContent=r.primary?'比較対象はありません。':'主端末で確認してください。';host.append(p)}
+   for(const p of r.pairs){
+    const box=document.createElement('div');box.className='entry pair';const text=document.createElement('strong');text.textContent=kinds[app][p.left.kind];box.append(text);
+    for(const [i,x] of [[1,p.left],[2,p.right]]){const t=document.createElement('p');t.textContent=i+'：'+time(x.at)+' ／ '+(x.source==='SELF'?'この端末':'別端末')+' ／ '+(x.state==='FINAL'?'本保存':'仮保存');box.append(t)}
+    const add=(name,decision,subject,other)=>{const b=document.createElement('button');b.className='secondary';b.textContent=name;b.onclick=()=>resolvePair(decision,subject,other);box.append(b)};
+    if(p.canExcludeRight)add('①を残す・②を重複除外','VOID',p.right,p.left);
+    if(p.canExcludeLeft)add('②を残す・①を重複除外','VOID',p.left,p.right);
+    if(p.canDistinct)add('異なる行動：両方を残す','DISTINCT',p.left.state==='PROVISIONAL'?p.left:p.right,p.left.state==='PROVISIONAL'?p.right:p.left);
+    if(!p.canExcludeLeft&&!p.canExcludeRight&&!p.canDistinct){const t=document.createElement('p');t.className='muted';t.textContent='訂正権限または記録状態により操作できません。管理者に確認してください。';box.append(t)}
+    host.append(box);
+   }
+   if(r.morePairs){const t=document.createElement('p');t.textContent='ほかにも比較対象があります。処理後に再照合してください。';host.append(t)}
+  }catch(e){clearList();message('listStatus',e.message,true)}finally{lock(false)}
+ }
+ async function resolvePair(decision,subject,other){
+  if(busy||!snapshot||!snapshot.primary)return;const s=snapshot;
+  if(!confirm((decision==='VOID'?'以下の記録を重複除外します。元の履歴は残ります。':'2件を異なる行動として扱います。')+'\n対象：'+time(subject.at)+'\n比較：'+time(other.at)+'\nよろしいですか？'))return;
+  lock(true);
+  try{const q={op:'RESOLVE',day:s.day,revision:s.revision,confirmed:true,decision,subject:{id:subject.id,digest:subject.digest},other:{id:other.id,digest:other.digest}};message('listStatus','訂正を保存中…');
+   const {r}=await signed(s.app,q,s.v);if(r.code!=='RESOLVE_OK'||r.day!==s.day||r.primary!==true||r.decision!==decision||r.batchDigest!==await digest(JSON.stringify(q)))throw Error('訂正結果を確認できません。再照合してください。');
+   clearList();message('listStatus',(decision==='VOID'?'重複除外':'別記録確認')+'を保存しました。再照合してください。');
   }catch(e){clearList();message('listStatus',e.message,true)}finally{lock(false)}
  }
  async function merge(){
@@ -115,5 +139,5 @@
  }
  $('app').onchange=setKinds;$('issue').onclick=issue;$('save').onclick=save;$('provisional').onclick=()=>sync('PROVISIONAL');$('final').onclick=()=>sync('FINAL');$('mergeDate').value=new Date(Date.now()+9*3600000).toISOString().slice(0,10);$('mergeApp').onchange=clearList;$('mergeDate').onchange=clearList;$('syncList').onclick=loadList;$('merge').onclick=merge;setKinds();net();window.addEventListener('online',net);window.addEventListener('offline',()=>{clearList();net()});window.addEventListener('storage',e=>{if(e.key==='samuwan_c5a_trial_display_v101')clearList()});document.addEventListener('visibilitychange',()=>{clearList();if(!document.hidden)net()});
  lock(true);open().then(async d=>{db=d;await reload();lock(false)}).catch(e=>{message('message',e.message,true);lock(true)});
- if('serviceWorker'in navigator){if(navigator.serviceWorker.controller)$('cacheState').textContent='オフライン起動準備済み（試験）';navigator.serviceWorker.register('./sw.js?v=102',{scope:'./'}).then(()=>navigator.serviceWorker.ready).then(()=>{$('cacheState').textContent=navigator.serviceWorker.controller?'オフライン起動準備済み（試験）':'準備完了。オンラインで一度開き直してください。'}).catch(()=>{if(!navigator.serviceWorker.controller)$('cacheState').textContent='オフライン起動の準備ができません。開いた画面内の端末保存のみ試してください。'});navigator.serviceWorker.addEventListener('controllerchange',()=>{$('cacheState').textContent='オフライン起動準備済み（試験）'})}else $('cacheState').textContent='このブラウザーではオフライン再起動に対応していません。';
+ if('serviceWorker'in navigator){if(navigator.serviceWorker.controller)$('cacheState').textContent='オフライン起動準備済み（試験）';navigator.serviceWorker.register('./sw.js?v=103',{scope:'./'}).then(()=>navigator.serviceWorker.ready).then(()=>{$('cacheState').textContent=navigator.serviceWorker.controller?'オフライン起動準備済み（試験）':'準備完了。オンラインで一度開き直してください。'}).catch(()=>{if(!navigator.serviceWorker.controller)$('cacheState').textContent='オフライン起動の準備ができません。開いた画面内の端末保存のみ試してください。'});navigator.serviceWorker.addEventListener('controllerchange',()=>{$('cacheState').textContent='オフライン起動準備済み（試験）'})}else $('cacheState').textContent='このブラウザーではオフライン再起動に対応していません。';
 })();
