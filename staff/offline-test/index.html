@@ -5,8 +5,8 @@
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>記録・アップロード試験 | 訪問ケアぷーどる</title>
-<link rel="stylesheet" href="offline.css?v=103">
-<script defer src="../register/register-config.js"></script><script defer src="offline.js?v=103"></script>
+<link rel="stylesheet" href="offline.css?v=104">
+<script defer src="../register/register-config.js"></script><script defer src="offline.js?v=104"></script>
 </head>
 <body>
 <header><div>合同会社さむわん<br><strong>訪問ケアぷーどる</strong></div></header>
@@ -19,7 +19,14 @@
 <p id="grant"></p><button id="issue">サーバーで利用権限を確認</button><p class="muted">当日中の確認情報を端末内に保持します。通信がない状態では停止・権限変更を検知できません。確認情報だけで業務利用は許可しません。</p></section>
 <section><h2>試験記録を入力</h2>
 <label>記録種類<select id="kind"></select></label><button id="save" disabled>端末内に保存</button><p id="message" role="status" aria-live="polite"></p><p class="muted">認証がない場合でも、コードと時刻のみの未照合記録を保存できます。</p></section>
-<section><h2>アップロード試験</h2><p class="muted">休憩開始・退勤後は仮アップロード、次回出勤後は前日以前の本アップロードを行います。ここではボタンで動作を試験します。記録内容を下の一覧で確認してください。</p><button id="provisional" disabled>仮アップロード（休憩・退勤時）</button><button class="secondary" id="final" disabled>本アップロード（前日以前）</button><p id="syncStatus" role="status" aria-live="polite"></p></section><section><h2>端末間の照合・統合（試験）</h2>
+<section><h2>勤務中のマスター管理（試験）</h2>
+<p id="masterState" role="status" aria-live="polite">端末内の状態を確認しています。</p>
+<p class="muted">出勤開始の記録を先に保存し、その後に試験候補を取得します。通信できなくても打刻を保存できます。退勤記録の保存時に固有名詞を端末から削除します。</p>
+<div id="masterCandidates"></div>
+<button id="masterFetch" class="secondary" disabled>勤務中の候補を取得・再確認</button>
+<p id="masterMessage" role="status" aria-live="polite"></p>
+<p class="muted">試験用コード（氏名なし）：サービス S01 / S02、車両 V01 / V02。実際のシフト・個人情報とは連携していません。</p>
+</section><section><h2>アップロード試験</h2><p class="muted">休憩開始・退勤後は仮アップロード、次回出勤後は前日以前の本アップロードを行います。ここではボタンで動作を試験します。記録内容を下の一覧で確認してください。</p><button id="provisional" disabled>仮アップロード（休憩・退勤時）</button><button class="secondary" id="final" disabled>本アップロード（前日以前）</button><p id="syncStatus" role="status" aria-live="polite"></p></section><section><h2>端末間の照合・統合（試験）</h2>
 <p class="muted">別端末で仮アップロードしてから、主端末で照合してください。前日以前の重複疑いのない記録を選択して確定できます。</p>
 <label>業務<select id="mergeApp"><option value="KINTAI">勤怠打刻</option><option value="ACTION">行動記録</option></select></label>
 <label>対象日（日本時間）<input id="mergeDate" type="date"></label>
@@ -30,5 +37,5 @@
 <p class="muted">主端末で比較し、同一行動の場合は残す記録を選択してください。異なる行動なら両方を残せます。訂正には編集権限が必要で、元の履歴は削除しません。</p>
 <div id="pairRecords"></div>
 <p class="muted">確定済みの記録は除外できません。同一時刻の記録は両方を有効にできません。追加端末のローカル記録は、その端末で本保存または重複除外の応答を確認するまで残ります。</p></section><section><h2>端末内の試験記録</h2><p id="count"></p><div id="records"></div><p id="reviewStatus" role="status" aria-live="polite"></p><p class="muted">仮保存後は端末内に保持します。本保存・重複除外の成功応答を確認できた記録だけを端末から削除します。未認証記録も認証後に内容確認して送信できます。</p></section>
-<footer>C7d Ver1.0.0</footer>
+<footer>C8 Ver1.0.0</footer>
 </main></body></html>
