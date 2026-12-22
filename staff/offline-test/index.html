@@ -1,1 +1,24 @@
-
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>オフライン記録試験 | 訪問ケアぷーどる</title>
+<link rel="stylesheet" href="offline.css?v=100">
+<script defer src="../register/register-config.js"></script><script defer src="offline.js?v=100"></script>
+</head>
+<body>
+<header><div>合同会社さむわん<br><strong>訪問ケアぷーどる</strong></div></header>
+<main>
+<h1>オフライン記録試験</h1>
+<p class="notice">開発試験専用です。実在の利用者・職員の情報は入力できません。業務記録として送信・登録されません。</p>
+<section><h2>通信・認証状態</h2><p id="network"></p><p id="cacheState">オフライン起動の準備中…</p><p id="authState"></p><a href="../session-test/?v=101">自動認証試験を開く</a></section>
+<section><h2>出勤時の確認（試験）</h2>
+<label>対象業務<select id="app"><option value="KINTAI">勤怠打刻</option><option value="ACTION">行動記録</option></select></label>
+<p id="grant"></p><button id="issue">サーバーで利用権限を確認</button><p class="muted">当日中の確認情報を端末内に保持します。通信がない状態では停止・権限変更を検知できません。確認情報だけで業務利用は許可しません。</p></section>
+<section><h2>試験記録を入力</h2>
+<label>記録種類<select id="kind"></select></label><button id="save" disabled>端末内に保存</button><p id="message" role="status" aria-live="polite"></p><p class="muted">認証がない場合でも、コードと時刻のみの未照合記録を保存できます。</p></section>
+<section><h2>端末内の試験記録</h2><p id="count"></p><div id="records"></div><p id="reviewStatus" role="status" aria-live="polite"></p><p class="muted">再認証後に内容を確認し、サーバー照合を実行します。照合は記録のハッシュと権限確認のみで、本アップロードは次工程です。照合後も記録は削除しません。</p></section>
+<footer>C7a Ver1.0.0</footer>
+</main></body></html>
