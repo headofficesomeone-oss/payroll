@@ -1,7 +1,7 @@
 'use strict';
-// Only the C7b test page and its public static assets. No API response or business data caching.
-const CACHE='samuwan-c7a-static-v101',base=new URL('./',self.location.href);
-const paths=['index.html','offline.css?v=101','offline.js?v=101','../register/register-config.js'].map(x=>new URL(x,base).href);
+// Only the C7c test page and its public static assets. No API response or business data caching.
+const CACHE='samuwan-c7a-static-v102',base=new URL('./',self.location.href);
+const paths=['index.html','offline.css?v=102','offline.js?v=102','../register/register-config.js'].map(x=>new URL(x,base).href);
 self.addEventListener('install',e=>e.waitUntil((async()=>{const c=await caches.open(CACHE);await c.addAll(paths.map(x=>new Request(x,{cache:'reload',credentials:'omit'})));await self.skipWaiting()})()));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('samuwan-c7a-static-')&&k!==CACHE)await caches.delete(k);await self.clients.claim()})()));
 self.addEventListener('fetch',e=>{

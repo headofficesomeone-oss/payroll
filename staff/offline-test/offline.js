@@ -4,7 +4,7 @@
  const actions={KINTAI:'CLOCK',ACTION:'SUBMIT'},kinds={KINTAI:{CLOCK_IN:'出勤開始',BREAK_START:'休憩開始',CLOCK_OUT:'退勤'},ACTION:{MOVE:'移動開始',SUPPORT:'支援開始',OFFICE:'事務開始'}};
  const bytes=s=>new TextEncoder().encode(s),hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join(''),digest=async s=>hex(await crypto.subtle.digest('SHA-256',bytes(s))),random=()=>hex(crypto.getRandomValues(new Uint8Array(32)).buffer),valid=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x),b64=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
  const time=t=>new Date(t).toLocaleString('ja-JP',{timeZone:'Asia/Tokyo'});
- let db=null,busy=false,records=[],grants={};
+ let db=null,busy=false,records=[],grants={},snapshot=null;
  function message(id,t,bad=false){$(id).textContent=t;$(id).className=bad?'bad':'ok'}
  function cached(requireActive=true){let v;try{v=JSON.parse(localStorage.getItem('samuwan_c5a_trial_display_v101'))}catch(_){}
   if(!v||v.v!==1||v.gas!==gas||!valid(v.ref)||!valid(v.fp)||!/^TEST[0-9]{3,6}$/.test(v.staffId)||!Number.isSafeInteger(v.expires)||requireActive&&Date.now()>=v.expires)throw Error('同じブラウザーで自動認証試験を行ってください。');return v;
@@ -21,7 +21,7 @@
   $('grant').textContent=(g.expires>Date.now()&&Date.now()>=g.issued?'確認期限内（現在の状態は未照合）':'確認期限切れ／時刻不一致')+' ／ '+time(g.expires)+' まで';
  }
  function setKinds(){const app=$('app').value;$('kind').replaceChildren();for(const [k,v] of Object.entries(kinds[app])){const o=document.createElement('option');o.value=k;o.textContent=v;$('kind').append(o)}showGrant()}
- function lock(b){busy=b;for(const id of ['issue','app','kind','save','provisional','final'])$(id).disabled=b||!db;for(const x of $('records').querySelectorAll('button'))x.disabled=b||x.dataset.noDelete==='true'}
+ function lock(b){busy=b;for(const id of ['issue','app','kind','save','provisional','final','mergeApp','mergeDate','syncList'])$(id).disabled=b||!db;for(const x of $('records').querySelectorAll('button'))x.disabled=b||x.dataset.noDelete==='true';mergeButton()}
  function render(){const host=$('records');host.replaceChildren();$('count').textContent=records.length+'件（端末内）';for(const r of records){const box=document.createElement('div');box.className='entry';const name=document.createElement('strong');name.textContent=kinds[r.app]?.[r.kind]||'不明な試験コード';const at=document.createElement('p');at.textContent=time(r.at)+' ／ '+(r.source==='PREVIOUS_CHECK'?'前回確認あり・未照合':'未認証／未照合');const status=document.createElement('p');status.textContent=r.uploadState==='FINAL'?'本保存済み・端末保持（本アップロードで再確認）':r.uploadState==='PROVISIONAL'?'仮保存済み・端末保持':r.attempted?'送信結果未確認（再送可能）':'未送信';const del=document.createElement('button');del.className='secondary';del.textContent='試験記録の削除';del.dataset.noDelete=String(!!r.attempted||!!r.uploadState);del.onclick=()=>remove(r);box.append(name,at,status,del);host.append(box)}lock(busy)}
  async function reload(){const all=await getAll();records=all.filter(x=>x.type==='draft').sort((a,b)=>b.at-a.at);grants={};for(const x of all)if(x.type==='grant'&&validGrant(x,x.app))grants[x.app]=x;render();showGrant()}
  async function request(op,data){if(!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(gas||''))throw Error('GAS接続設定を確認してください。');const rid=random(),ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),30000);try{const r=await fetch(gas,{method:'POST',body:new URLSearchParams({mode:'c6a_'+op+'_json',requestId:rid,...data}),mode:'cors',credentials:'omit',redirect:'follow',referrerPolicy:'no-referrer',signal:ctl.signal});if(!r.ok||!/^application\/json(?:\s*;|$)/i.test(r.headers.get('content-type')||''))throw Error('応答不正');const x=await r.json();if(x.requestId!==rid||x.operation!==op||x.version!=='1.0.0')throw Error('応答不正');return x}finally{clearTimeout(timer)}}
@@ -33,7 +33,7 @@
   const p=await request('start',{modulus:key.n,ref:v.ref,app,action,target,offline});if(p.code!=='CHALLENGE'||!valid(p.tx)||!valid(p.challenge)||p.fingerprint!==fp)throw Error('照合開始失敗：'+p.code);
   const m=['C7A_OFFLINE_V1',p.tx,p.challenge,fp,v.ref,app,action,target,await digest(offline)].join('|');
   const r=await request('verify',{tx:p.tx,signature:b64(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',key.privateKey,bytes('C7A_SIGN_V1|'+await digest(m))))});
-  if(!['OFFLINE_GRANT_OK','OFFLINE_REVIEW_OK','OFFLINE_REVIEW_REQUIRED','SYNC_OK'].includes(r.code))throw Error(r.code==='SESSION_DENIED'?'自動認証をやり直してください。':r.code==='OFFLINE_DENIED'?'現在の認証・業務権限では照合できません。':r.code==='SYNC_CONFLICT'?'重複または内容不一致です。記録を残して管理者に確認してください。':r.code==='SYNC_STATE'?'記録時刻・日付・送信期間を確認してください。':'照合できません：'+r.code);
+  if(!['OFFLINE_GRANT_OK','OFFLINE_REVIEW_OK','OFFLINE_REVIEW_REQUIRED','SYNC_OK','SYNC_LIST_OK','MERGE_OK'].includes(r.code))throw Error(r.code==='SESSION_DENIED'?'自動認証をやり直してください。':r.code==='OFFLINE_DENIED'?'現在の認証・業務権限では照合できません。':r.code==='SYNC_CONFLICT'?'重複または内容不一致です。記録を残して管理者に確認してください。':r.code==='SYNC_REVIEW'?'別端末との重複疑いがあります。記録を保持し、管理者に確認してください。':r.code==='SYNC_STALE'?'記録が変わりました。再照合してください。':r.code==='SYNC_DENIED'?'閲覧権限または主端末の登録を確認してください。':r.code==='SYNC_STATE'?'記録時刻・日付・送信期間を確認してください。':'照合できません：'+r.code);
   if(r.staffId!==target||r.app!==app||r.action!==action)throw Error('応答不一致');return {r,v,fp};
  }
  async function issue(){if(busy||!db)return;lock(true);message('message','通信確認中…');const app=$('app').value;try{const {r,v,fp}=await signed(app,{op:'ISSUE'});const g={id:'grant-'+app,type:'grant',app,staffId:v.staffId,fp,issued:r.issued,expires:r.expires,grant:r.grant};if(r.code!=='OFFLINE_GRANT_OK'||!validGrant(g,app))throw Error('確認情報不正');await put(g);await reload();message('message','確認情報を端末に保存しました。')}catch(e){message('message',e.message,true)}finally{lock(false)}}
@@ -62,6 +62,7 @@
   t.oncomplete=()=>resolve(count);t.onabort=t.onerror=()=>reject(Error('サーバー保存後の端末更新結果が不明です。再送で確認してください。'));
  })}
  async function sync(phase){
+  clearList();
   if(busy||!db)return;let v;
   try{if(!navigator.onLine)throw Error('通信できません。端末の記録は保持します。');v=cached()}catch(e){message('syncStatus',e.message,true);return}
   lock(true);let saved=0,removed=0;
@@ -87,7 +88,32 @@
   }catch(e){try{await reload()}catch(_){}message('syncStatus',saved+'件確認済み。'+e.message+' 未確認の記録は保持します。',true)}finally{lock(false)}
  }
  async function remove(r){if(busy||!db||r.attempted||r.uploadState||!confirm('この試験記録を端末から削除しますか？'))return;lock(true);try{await deleteRecord(r.id);await reload();message('reviewStatus','試験記録を削除しました。')}catch(e){message('reviewStatus',e.message,true)}finally{lock(false)}}
- $('app').onchange=setKinds;$('issue').onclick=issue;$('save').onclick=save;$('provisional').onclick=()=>sync('PROVISIONAL');$('final').onclick=()=>sync('FINAL');setKinds();net();window.addEventListener('online',net);window.addEventListener('offline',net);document.addEventListener('visibilitychange',()=>{if(!document.hidden)net()});
+
+ function mergeButton(){const checked=$('serverRecords').querySelectorAll('input:checked');$('merge').disabled=busy||!db||!snapshot||!snapshot.primary||!checked.length||checked.length>10;for(const x of $('serverRecords').querySelectorAll('input'))x.disabled=busy;}
+ function clearList(){snapshot=null;$('serverRecords').replaceChildren();$('listStatus').textContent='';mergeButton()}
+ function selectedDay(){const str=$('mergeDate').value;if(!/^\d{4}-\d{2}-\d{2}$/.test(str))throw Error('日付を指定してください。');const d=Date.parse(str+'T00:00:00+09:00');if(!Number.isFinite(d))throw Error('日付が不正です。');return day(d)}
+ async function loadList(){
+  if(busy||!db)return;clearList();lock(true);const app=$('mergeApp').value;
+  try{const d=selectedDay();message('listStatus','照合中…');const {r,v}=await signed(app,{op:'LIST',day:d});
+   if(document.hidden||!navigator.onLine)throw Error('画面を開いて再照合してください。');
+   if(r.code!=='SYNC_LIST_OK'||r.day!==d||typeof r.primary!=='boolean'||!valid(r.revision)||!Array.isArray(r.records)||r.records.length>900)throw Error('照合応答不正');
+   const seen=new Set();for(const x of r.records){if(!valid(x.id)||seen.has(x.id)||!valid(x.digest)||!kinds[app]?.[x.kind]||!Number.isSafeInteger(x.at)||day(x.at)!==d||!['PROVISIONAL','FINAL'].includes(x.state)||!['SELF','OTHER'].includes(x.source)||typeof x.review!=='boolean'||typeof x.canFinalize!=='boolean'||!r.primary&&(x.source!=='SELF'||x.canFinalize)||x.canFinalize&&(x.review||x.state!=='PROVISIONAL'))throw Error('照合応答不正');seen.add(x.id)}
+   const current=cached();if(current.fp!==v.fp||current.staffId!==v.staffId)throw Error('認証情報が変わりました。');
+   snapshot={v,app,day:d,revision:r.revision,primary:r.primary,records:r.records};message('listStatus',(r.primary?'主端末：本人の全端末':'追加端末：この端末のみ')+' ／ '+r.records.length+'件');
+   for(const x of r.records){const box=document.createElement('div');box.className='entry';const label=document.createElement('label');if(x.canFinalize){const check=document.createElement('input');check.type='checkbox';check.value=x.id;check.onchange=mergeButton;label.append(check)}const title=document.createElement('strong');title.textContent=kinds[app][x.kind]+' ／ '+time(x.at);label.append(title);const info=document.createElement('p');info.textContent=(x.source==='SELF'?'この端末':'別端末')+' ／ '+(x.state==='FINAL'?'本保存':'仮保存')+(x.review?' ／ 重複疑い・要確認':'');if(x.review)info.className='bad';box.append(label,info);$('serverRecords').append(box)}
+  }catch(e){clearList();message('listStatus',e.message,true)}finally{lock(false)}
+ }
+ async function merge(){
+  if(busy||!snapshot||!snapshot.primary)return;const s=snapshot,ids=[...$('serverRecords').querySelectorAll('input:checked')].map(x=>x.value),items=s.records.filter(x=>x.canFinalize&&ids.includes(x.id));
+  if(!items.length||items.length!==ids.length||items.length>10)return;
+  if(!confirm('選択した'+items.length+'件を本保存しますか？ 元の端末の記録は直接削除しません。\n'+items.map(x=>kinds[s.app][x.kind]+' '+time(x.at)).join('\n')))return;
+  lock(true);
+  try{const q={op:'MERGE',day:s.day,confirmed:true,revision:s.revision,records:items.map(x=>({id:x.id,digest:x.digest}))};message('listStatus','確定処理中…');
+   const {r}=await signed(s.app,q,s.v);if(r.code!=='MERGE_OK'||r.day!==s.day||r.primary!==true||r.count!==items.length||r.batchDigest!==await digest(JSON.stringify(q)))throw Error('確定結果を確認できません。再照合してください。');
+   clearList();message('listStatus',r.count+'件の本保存を確認しました。再照合して確認できます。');
+  }catch(e){clearList();message('listStatus',e.message,true)}finally{lock(false)}
+ }
+ $('app').onchange=setKinds;$('issue').onclick=issue;$('save').onclick=save;$('provisional').onclick=()=>sync('PROVISIONAL');$('final').onclick=()=>sync('FINAL');$('mergeDate').value=new Date(Date.now()+9*3600000).toISOString().slice(0,10);$('mergeApp').onchange=clearList;$('mergeDate').onchange=clearList;$('syncList').onclick=loadList;$('merge').onclick=merge;setKinds();net();window.addEventListener('online',net);window.addEventListener('offline',()=>{clearList();net()});window.addEventListener('storage',e=>{if(e.key==='samuwan_c5a_trial_display_v101')clearList()});document.addEventListener('visibilitychange',()=>{clearList();if(!document.hidden)net()});
  lock(true);open().then(async d=>{db=d;await reload();lock(false)}).catch(e=>{message('message',e.message,true);lock(true)});
- if('serviceWorker'in navigator){if(navigator.serviceWorker.controller)$('cacheState').textContent='オフライン起動準備済み（試験）';navigator.serviceWorker.register('./sw.js?v=101',{scope:'./'}).then(()=>navigator.serviceWorker.ready).then(()=>{$('cacheState').textContent=navigator.serviceWorker.controller?'オフライン起動準備済み（試験）':'準備完了。オンラインで一度開き直してください。'}).catch(()=>{if(!navigator.serviceWorker.controller)$('cacheState').textContent='オフライン起動の準備ができません。開いた画面内の端末保存のみ試してください。'});navigator.serviceWorker.addEventListener('controllerchange',()=>{$('cacheState').textContent='オフライン起動準備済み（試験）'})}else $('cacheState').textContent='このブラウザーではオフライン再起動に対応していません。';
+ if('serviceWorker'in navigator){if(navigator.serviceWorker.controller)$('cacheState').textContent='オフライン起動準備済み（試験）';navigator.serviceWorker.register('./sw.js?v=102',{scope:'./'}).then(()=>navigator.serviceWorker.ready).then(()=>{$('cacheState').textContent=navigator.serviceWorker.controller?'オフライン起動準備済み（試験）':'準備完了。オンラインで一度開き直してください。'}).catch(()=>{if(!navigator.serviceWorker.controller)$('cacheState').textContent='オフライン起動の準備ができません。開いた画面内の端末保存のみ試してください。'});navigator.serviceWorker.addEventListener('controllerchange',()=>{$('cacheState').textContent='オフライン起動準備済み（試験）'})}else $('cacheState').textContent='このブラウザーではオフライン再起動に対応していません。';
 })();
